@@ -113,14 +113,46 @@
 
           <div class="bottom-grid">
             <section class="idea-panel panel" id="record" aria-labelledby="idea-title">
-              <div class="panel-heading"><div><p class="eyebrow">A LITTLE INSPIRATION</p><h2 id="idea-title">어떤 것부터 탐구해 볼까요?</h2></div><span class="heading-star">✳</span></div>
-              <p class="panel-description">일상 속 작은 궁금증도 멋진 탐구의 시작이 될 수 있어요.</p>
-              <div class="topic-list" aria-label="탐구 주제 예시">
-                <div class="topic"><span class="topic-icon topic-green">🌿</span><div><strong>환경과 우리</strong><p>우리 동네의 쓰레기는 어디로 갈까?</p></div><span class="topic-arrow">↗</span></div>
-                <div class="topic"><span class="topic-icon topic-yellow">☀</span><div><strong>함께 사는 사회</strong><p>모두가 살기 좋은 동네는 어떤 모습일까?</p></div><span class="topic-arrow">↗</span></div>
-                <div class="topic"><span class="topic-icon topic-blue">▧</span><div><strong>디지털 세상</strong><p>기술은 우리의 일상을 어떻게 바꿀까?</p></div><span class="topic-arrow">↗</span></div>
+              <div class="panel-heading"><div><p class="eyebrow">MY EXPLORATION</p><h2 id="idea-title">나의 탐구 기록</h2></div><span class="heading-star">✳</span></div>
+              <p class="panel-description">AI와 대화하기 전에 내 생각을 먼저 정리해요. 모든 항목은 필수예요.</p>
+              <p class="record-notice">작성 중인 내용은 토론 시작 전까지 저장되지 않아요. 기록과 대화는 이 탭에만 저장되므로 탭을 닫기 전 기록 파일을 저장하세요. 전화번호, 이메일, 주민등록번호는 차단하며 실명과 학교명도 입력하지 마세요. 자동 검사는 모든 개인정보를 찾지는 못해요.</p>
+              <p id="record-status" class="record-status" role="status" aria-live="polite"></p>
+              <form id="exploration-form" class="exploration-form">
+                <label for="problem">선택한 사회문제</label>
+                <input id="problem" name="problem" maxlength="2000" required placeholder="어떤 사회문제를 선택했나요?">
+                <label for="sdgs">관련 SDGs</label>
+                <input id="sdgs" name="sdgs" maxlength="2000" required placeholder="예: SDG 11 지속가능한 도시와 공동체">
+                <label for="statistics">직접 찾은 통계자료</label>
+                <textarea id="statistics" name="statistics" maxlength="2000" rows="2" required placeholder="찾은 자료의 제목이나 내용을 적어 주세요"></textarea>
+                <label for="source">통계자료 출처</label>
+                <input id="source" name="source" maxlength="2000" required placeholder="기관명과 자료 링크 등을 적어 주세요">
+                <label for="figures">주요 통계 수치</label>
+                <textarea id="figures" name="figures" maxlength="2000" rows="2" required placeholder="살펴본 수치와 단위를 적어 주세요"></textarea>
+                <label for="analysis">통계 분석 결과</label>
+                <textarea id="analysis" name="analysis" maxlength="2000" rows="2" required placeholder="자료를 보고 알게 된 점은 무엇인가요?"></textarea>
+                <label for="initialSolution">나의 첫 해결방안</label>
+                <textarea id="initialSolution" name="initialSolution" maxlength="2000" rows="3" required placeholder="내가 생각한 해결방안을 적어 주세요"></textarea>
+                <p class="record-hint">토론을 시작하면 이 해결방안이 처음 생각으로 따로 보관돼요.</p>
+                <button class="record-button" type="submit">탐구 기록을 저장하고 토론 시작 <span aria-hidden="true">→</span></button>
+              </form>
+
+              <div id="comparison" class="comparison" hidden>
+                <div class="comparison-heading"><h3>처음 생각과 비교하기</h3><span>MY IDEAS</span></div>
+                <p class="record-hint">처음 생각은 그대로 보관돼요. 토론 후 달라진 생각을 적어 보세요.</p>
+                <div class="comparison-grid">
+                  <div class="initial-solution"><strong>처음 작성한 해결방안</strong><p id="initial-solution-text"></p></div>
+                  <form id="revision-form">
+                    <label for="current-solution">지금의 해결방안</label>
+                    <textarea id="current-solution" maxlength="2000" rows="5" required></textarea>
+                    <button class="secondary-button" type="submit">변경한 생각 저장</button>
+                  </form>
+                </div>
               </div>
-              <p class="panel-footnote">주제는 예시이며, 탐구 기록 기능은 준비 중이에요.</p>
+              <div class="record-actions">
+                <button type="button" class="secondary-button" id="export-record" disabled>기록 파일 저장</button>
+                <label class="secondary-button file-label" for="import-record">기록 파일 불러오기<input class="sr-only" type="file" id="import-record" accept=".json,application/json"></label>
+                <button type="button" class="text-button" id="reset-record">새 탐구 시작</button>
+              </div>
             </section>
 
             <section class="coach-panel panel" id="coach" aria-labelledby="coach-title">
@@ -133,16 +165,17 @@
               <div class="chat-messages" id="chat-messages" role="log" aria-label="대화 내용" aria-live="polite">
                 <div class="chat-message">
                   <div class="chat-avatar" aria-hidden="true">✳</div>
-                  <div><p class="chat-name">탐구 코치</p><div class="chat-bubble">안녕하세요! 탐구하고 싶은 사회문제나 궁금한 점을 이야기해 주세요.</div></div>
+                  <div><p class="chat-name">탐구 코치</p><div class="chat-bubble">안녕하세요! 먼저 나의 탐구 기록을 작성하고 토론을 시작해 주세요.</div></div>
                 </div>
               </div>
               <p class="chat-status" id="chat-status" role="status" aria-live="polite"></p>
               <form class="chat-input" id="chat-form">
                 <label class="sr-only" for="chat-message">탐구 코치에게 보낼 메시지</label>
-                <textarea id="chat-message" name="message" rows="2" maxlength="2000" placeholder="궁금한 점을 이야기해 보세요" required></textarea>
-                <button type="submit" aria-label="메시지 보내기"><svg class="icon"><use href="#icon-send"/></svg></button>
+                <textarea id="chat-message" name="message" rows="2" maxlength="2000" placeholder="탐구 기록을 먼저 작성해 주세요" required disabled></textarea>
+                <button type="submit" aria-label="메시지 보내기" disabled><svg class="icon"><use href="#icon-send"/></svg></button>
               </form>
-              <p class="coach-footnote"><span>✦</span> 대화는 이 탭에서만 유지되며 새로고침하면 사라져요. 이름 등 개인정보는 입력하지 마세요.</p>
+              <p class="coach-footnote"><span>✦</span> 탐구 기록과 대화가 AI 답변을 위해 Google에 전송돼요. 실명, 학교명 등 개인정보는 입력하지 마세요. AI 답변은 자동 검사해도 틀릴 수 있어요.</p>
+              <p class="coach-footnote">답변이 이상하거나 불편하면 답변 아래의 신고·도움 버튼을 누르거나 선생님께 직접 알려 주세요.</p>
               <noscript><p class="chat-error">채팅을 사용하려면 자바스크립트를 켜 주세요.</p></noscript>
             </section>
           </div>
@@ -150,6 +183,17 @@
         </div>
       </main>
     </div>
+    <dialog id="report-dialog" aria-labelledby="report-title">
+      <form method="dialog" class="report-form">
+        <h2 id="report-title">답변 신고 · 선생님 도움</h2>
+        <p>아래 내용을 확인하고 선생님께 직접 전달해 주세요. 이 기능은 자동으로 신고하거나 전송하지 않아요. 실명·학교명 등 개인정보는 지워 주세요.</p>
+        <label for="report-text">선생님께 전할 내용</label>
+        <textarea id="report-text" rows="7"></textarea>
+        <p id="report-status" role="status" aria-live="polite"></p>
+        <div class="report-actions"><button type="button" class="secondary-button" id="copy-report">내용 복사</button><button type="submit" class="record-button">닫기</button></div>
+      </form>
+    </dialog>
+    <script src="privacy.js" defer></script>
     <script src="chat.js" defer></script>
   </body>
 </html>
