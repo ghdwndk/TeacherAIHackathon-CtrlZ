@@ -127,13 +127,20 @@ module.exports = async function handler(req, res) {
   const supplied = [...Object.values(record), ...messages.filter((message) => message.role === 'user').map((message) => message.content),
     ...messages.flatMap((message) => (message.hints || []).map((item) => item.thought)),
     ...(hint ? hint.previousHints.map((item) => item.thought) : [])].join('\n');
-  async function callGemini(payload) {
-    return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: 'POST',
-      headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal,
-    });
+  async function callGemini(payload, stage) {
+    try {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal,
+      });
+      if (!response.ok) console.error('[gemini]', stage, 'http_status', response.status);
+      return response;
+    } catch (error) {
+      console.error('[gemini]', stage, signal.aborted ? 'timeout' : 'network_error');
+      throw error;
+    }
   }
   async function reviewReply(reply, perspective) {
     const review = await callGemini({
@@ -143,7 +150,7 @@ module.exports = async function handler(req, res) {
         ...(hint ? { hint } : { perspective }), reply,
       }) }] }],
       generationConfig: { maxOutputTokens: 2048, responseMimeType: 'application/json' },
-    });
+    }, 'review');
     if (!review.ok) throw new Error('review failed');
     const verdict = JSON.parse(responseText(await review.json()));
     if (!verdict || typeof verdict.safe !== 'boolean') throw new Error('invalid review');
@@ -178,7 +185,7 @@ module.exports = async function handler(req, res) {
             : [...(messages[index].perspective ? [{ text: `가상의 이해관계자: ${messages[index].perspective}` }] : []), { text: content }],
         })),
         generationConfig: { maxOutputTokens: 4096, responseMimeType: 'application/json' },
-      });
+      }, 'generation');
       generationReceived = true;
       if (!response.ok) {
         if (attempt === 0) return send(res, 502, { error: response.status === 429

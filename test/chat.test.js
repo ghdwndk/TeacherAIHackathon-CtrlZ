@@ -144,6 +144,8 @@ test('separate requests do not mix students’ exploration or conversation', asy
 
 test('missing configuration and upstream errors return safe messages', async (t) => {
   setEnvironment(t, { GEMINI: '', GEMINI_MODEL: '' });
+  const logs = [];
+  t.mock.method(console, 'error', (...args) => logs.push(args));
   const body = { exploration, messages: [{ role: 'user', content: '안녕' }] };
   assert.equal((await request(body)).statusCode, 503);
   process.env.GEMINI = 'test-key';
@@ -163,6 +165,30 @@ test('missing configuration and upstream errors return safe messages', async (t)
   globalThis.fetch.mock.mockImplementation(async () => ({ ok: true, json: async () => ({ promptFeedback: { blockReason: 'SAFETY' } }) }));
   const blocked = await request(body);
   assert.equal(blocked.body.fallback, true);
+  assert.deepEqual(logs, [
+    ['[gemini]', 'generation', 'http_status', 429],
+    ['[gemini]', 'generation', 'network_error'],
+  ]);
+});
+
+test('upstream diagnostics distinguish review failures without logging private data', async (t) => {
+  setEnvironment(t, { GEMINI: 'test-key', GEMINI_MODEL: 'test-model' });
+  const logs = [];
+  t.mock.method(console, 'error', (...args) => logs.push(args));
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    const payload = JSON.parse(options.body);
+    return isReview(payload) ? { ok: false, status: 403 } : generated('어떤 점을 생각했나요?');
+  });
+  const res = await request({
+    exploration: { problem: '학생의 탐구 내용' },
+    messages: [{ role: 'user', content: '학생의 대화 내용' }],
+  });
+  assert.equal(res.body.fallback, true);
+  assert.deepEqual(logs, [
+    ['[gemini]', 'review', 'http_status', 403],
+    ['[gemini]', 'review', 'http_status', 403],
+  ]);
+  assert.doesNotMatch(JSON.stringify(logs), /test-key|학생의 탐구 내용|학생의 대화 내용/);
 });
 
 test('personal information is blocked before any Gemini request', async (t) => {
