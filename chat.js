@@ -13,7 +13,6 @@
   const decision = document.querySelector('#decision');
   const decisionReason = document.querySelector('#decision-reason');
   const reflection = document.querySelector('#reflection');
-  const importInput = document.querySelector('#import-record');
   const resetButton = document.querySelector('#reset-record');
   const form = document.querySelector('#chat-form');
   const input = document.querySelector('#chat-message');
@@ -118,7 +117,7 @@
     });
   }
 
-  function readState(value, requireExploration = false) {
+  function readState(value) {
     if (!value || value.version !== 1 || !value.draft || typeof value.draft !== 'object' ||
         !Array.isArray(value.history) || value.history.length % 2 !== 0) throw new Error('invalid');
     const draft = {};
@@ -182,8 +181,6 @@
     const restored = { version: 1, draft, exploration,
       history: [...lessonHistories[2], ...lessonHistories[3], ...lessonHistories[4], ...history],
       lessonHistories: { 2: [], 3: [], 4: [] }, work, reflection, rounds, archive: readArchive(value.archive) };
-    if (requireExploration && !exploration && !storedFields.some((field) => draft[field].trim()) &&
-        !restored.history.length) throw new Error('invalid');
     if (privacy.containsIn(restored)) throw new Error('privacy');
     return restored;
   }
@@ -343,7 +340,6 @@
     exportButton.disabled = !hasRecord || loading;
     exportTextButton.disabled = !hasRecord || loading;
     resetButton.disabled = loading;
-    importInput.disabled = loading;
     revision.disabled = loading || !started;
     revisionForm.querySelector('button').disabled = loading || !started;
     for (const element of [decision, decisionReason, reflection]) element.disabled = loading;
@@ -395,7 +391,7 @@
         showRecordStatus('이전에 저장된 기록에 개인정보가 있지만 삭제하지 못했어요. 브라우저의 사이트 데이터를 직접 삭제해 주세요.', true);
       }
     } else {
-      showRecordStatus('저장된 탐구 기록을 불러오지 못했어요. 기록 파일이 있다면 불러와 주세요.', true);
+      showRecordStatus('이 탭에 저장된 탐구 기록을 복원하지 못했어요. 브라우저 저장 상태를 확인해 주세요.', true);
     }
   }
   hydrateInputs();
@@ -619,105 +615,6 @@
       `## 선택한 이유\n${state.reflection.reason}`,
       `## 새롭게 알게 된 점이나 느낀 점\n${state.reflection.learned}`);
     download(`나의 사회문제 탐구 기록\n\n${sections.join('\n\n')}\n`, 'text/plain;charset=utf-8', '나의-탐구-제출본.txt');
-  });
-
-  async function reviewImported(restored) {
-    const reviewed = { ...restored, history: [] };
-    const record = restored.exploration || { ...restored.draft,
-      currentSolution: restored.work.revision ?? restored.draft.initialSolution ?? '' };
-    let withheld = 0;
-    async function check(messagesToReview, candidate, hint) {
-      let context = messagesToReview.slice(-(messagesToReview.length % 2 ? 21 : 20)).map(conversationMessage);
-      let body = JSON.stringify({ exploration: record, messages: context, reviewCandidate: candidate, ...(hint ? { hint } : {}) });
-      while (new TextEncoder().encode(body).length > 99000 && context.length > 3) {
-        context = context.slice(2);
-        body = JSON.stringify({ exploration: record, messages: context, reviewCandidate: candidate, ...(hint ? { hint } : {}) });
-      }
-      const data = await requestApi(body);
-      if (!data || typeof data.safe !== 'boolean') throw new Error('review');
-      return data.safe;
-    }
-    {
-      const originalHistory = restored.history;
-      const target = reviewed.history;
-      for (let index = 0; index < originalHistory.length; index += 2) {
-        const user = originalHistory[index];
-        const original = originalHistory[index + 1];
-        target.push(user);
-        const safe = await check(target, {
-          reply: original.content, ...(original.perspective ? { perspective: original.perspective } : {}),
-        });
-        if (!safe) withheld++;
-        const assistant = safe
-          ? { role: 'assistant', content: original.content, ...(original.perspective ? { perspective: original.perspective } : {}), hints: [] }
-          : { role: 'assistant', content: '[안전 검토를 통과하지 못해 표시하지 않는 AI 답변]', hints: [] };
-        target.push(assistant);
-        for (const originalHint of original.hints) {
-          const hint = { level: originalHint.level,
-            ...(assistant.perspective ? { perspective: assistant.perspective } : {}),
-            previousHints: assistant.hints.map(({ thought, reply }) => ({ thought, reply })) };
-          const hintContext = originalHint.thought ? [...target, { role: 'user', content: originalHint.thought }] : target;
-          const safeHint = await check(hintContext, { reply: originalHint.reply }, hint);
-          if (!safeHint) withheld++;
-          assistant.hints.push({ level: originalHint.level, ...(originalHint.thought ? { thought: originalHint.thought } : {}),
-            reply: safeHint ? originalHint.reply : '[안전 검토를 통과하지 못해 표시하지 않는 AI 힌트]' });
-        }
-      }
-    }
-    return { reviewed, withheld };
-  }
-
-  importInput.addEventListener('change', async () => {
-    const file = importInput.files[0];
-    importInput.value = '';
-    if (!file || loading) return;
-    if ((hasSavedContent() || fields.some((field) => explorationForm.elements[field].value) || input.value) &&
-        !window.confirm('현재 탭의 기록을 불러온 파일로 바꿀까요? 먼저 필요한 기록을 파일로 저장해 주세요.')) return;
-    const previousState = state;
-    const previousFields = fields.map((field) => explorationForm.elements[field].value);
-    const previousRevision = revision.value;
-    const previousInput = input.value;
-    if (privacy.containsIn([...previousFields, previousRevision, previousInput,
-      decisionReason.value, reflection.value])) {
-      showRecordStatus(privacyMessage, true);
-      return;
-    }
-    loading = true;
-    render();
-    showRecordStatus('기록을 읽고 AI 답변과 힌트의 안전을 확인하고 있어요. 시간이 걸릴 수 있어요.');
-    try {
-      if (file.size > 5 * 1024 * 1024) throw new Error('invalid');
-      let parsed;
-      try {
-        parsed = JSON.parse(await file.text());
-      } catch {
-        throw new Error('invalid');
-      }
-      const restored = readState(parsed, true);
-      if (state !== previousState || revision.value !== previousRevision || input.value !== previousInput ||
-          fields.some((field, index) => explorationForm.elements[field].value !== previousFields[index])) {
-        showRecordStatus('기록이 변경되어 불러오기를 취소했어요. 다시 시도해 주세요.', true);
-        return;
-      }
-      const { reviewed, withheld } = await reviewImported(restored);
-      if (!saveState(reviewed)) return;
-      status.textContent = '';
-      status.classList.remove('error');
-      hydrateInputs();
-      showRecordStatus(withheld
-        ? `탐구 기록을 불러왔어요. 안전 검토를 통과하지 못한 답변이나 힌트 ${withheld}개는 표시하지 않아요. 원본 파일은 바뀌지 않았어요.`
-        : '안전 검토를 마치고 탐구 기록과 대화를 불러왔어요.');
-    } catch (error) {
-      const message = error instanceof Error ? error.message : '';
-      showRecordStatus(message === 'privacy'
-        ? `기록 파일에 개인정보가 있어 불러오지 않았어요. ${privacyMessage}`
-        : message === 'invalid'
-          ? '올바른 탐구 기록 파일을 불러와 주세요.'
-          : 'AI 답변과 힌트의 안전 검토를 완료하지 못해 불러오지 않았어요. 연결을 확인하고 다시 시도해 주세요.', true);
-    } finally {
-      loading = false;
-      render();
-    }
   });
 
   resetButton.addEventListener('click', () => {
