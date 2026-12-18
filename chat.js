@@ -24,9 +24,6 @@
   const button = form.querySelector('button');
   const hintForm = document.querySelector('#hint-form');
   const hintButton = document.querySelector('#hint-button');
-  const reportDialog = document.querySelector('#report-dialog');
-  const reportText = document.querySelector('#report-text');
-  const reportStatus = document.querySelector('#report-status');
   const privacy = window.ExplorationPrivacy;
   const REQUEST_TIMEOUT_MS = 35000;
   const privacyMessage = '전화번호, 이메일 또는 주민등록번호로 보이는 내용이 있어요. 지운 뒤 다시 시도해 주세요. 실명과 학교명도 입력하지 마세요.';
@@ -215,20 +212,7 @@
       storedFields.some((field) => state.draft[field]?.trim()));
   }
 
-  function reportButton(text) {
-    const report = document.createElement('button');
-    report.type = 'button';
-    report.className = 'report-button';
-    report.textContent = '답변 신고 · 선생님 도움';
-    report.addEventListener('click', () => {
-      reportText.value = `선생님, AI 탐구 코치의 아래 답변을 확인해 주세요.\n\n${text}\n\n도움이 필요한 이유: `;
-      reportStatus.textContent = '';
-      reportDialog.showModal();
-    });
-    return report;
-  }
-
-  function addMessage(role, text, reportable = false, perspective = '', hints = []) {
+  function addMessage(role, text, perspective = '', hints = []) {
     const row = document.createElement('div');
     row.className = `chat-message ${role}`;
     if (role === 'assistant') {
@@ -246,15 +230,14 @@
     bubble.className = 'chat-bubble';
     bubble.textContent = text;
     content.append(name);
-    if (role === 'assistant' && reportable && perspective && perspective !== '탐구 코치') {
+    if (role === 'assistant' && perspective && perspective !== '탐구 코치') {
       const label = document.createElement('p');
       label.className = 'perspective-label';
       label.textContent = `가상의 관점: ${perspective}`;
       content.append(label);
     }
     content.append(bubble);
-    if (role === 'assistant' && reportable) {
-      content.append(reportButton(text));
+    if (role === 'assistant') {
       for (const hint of hints) {
         const entry = document.createElement('div');
         entry.className = 'hint-entry';
@@ -267,7 +250,7 @@
         } else entry.append(title);
         const answer = document.createElement('p');
         answer.textContent = hint.reply;
-        entry.append(answer, reportButton(hint.reply));
+        entry.append(answer);
         content.append(entry);
       }
     }
@@ -388,7 +371,7 @@
         ? '내 생각을 먼저 적은 뒤 궁금한 점을 이야기해 주세요.'
         : '탐구 기록을 한 항목 이상 먼저 작성해 주세요.');
     } else {
-      for (const item of history) addMessage(item.role, item.content, item.role === 'assistant', item.perspective, item.hints);
+      for (const item of history) addMessage(item.role, item.content, item.perspective, item.hints);
     }
   }
 
@@ -885,16 +868,4 @@
     }
   });
 
-  document.querySelector('#copy-report').addEventListener('click', async () => {
-    if (privacy.contains(reportText.value)) {
-      reportStatus.textContent = privacyMessage;
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(reportText.value);
-      reportStatus.textContent = '복사했어요. 선생님께 직접 전달해 주세요.';
-    } catch {
-      reportStatus.textContent = '자동 복사를 사용할 수 없어요. 내용을 직접 선택해 복사해 주세요.';
-    }
-  });
 })();
