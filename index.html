@@ -80,16 +80,15 @@
               <p class="record-hint">기록 파일을 불러올 때는 이전 AI 답변의 안전 검토를 위해 해당 내용이 Google에 전송될 수 있어요.</p>
               <p id="record-status" class="record-status" role="status" aria-live="polite"></p>
               <form id="exploration-form" class="exploration-form">
-                <label for="problem">선택한 사회문제</label>
-                <input id="problem" name="problem" maxlength="2000" placeholder="어떤 사회문제를 선택했나요?">
-                <label for="statistics">통계자료</label>
-                <textarea id="statistics" name="statistics" maxlength="2000" rows="2" placeholder="필요한 자료에 대한 내 생각이나 찾은 자료를 적어 주세요"></textarea>
-                <label for="figures">주요 통계 수치</label>
-                <textarea id="figures" name="figures" maxlength="2000" rows="2" placeholder="살펴본 수치와 단위를 적어 주세요"></textarea>
-                <label for="analysis">통계 분석 결과</label>
-                <textarea id="analysis" name="analysis" maxlength="2000" rows="2" placeholder="자료를 보고 알게 된 점은 무엇인가요?"></textarea>
-                <label for="initialSolution">나의 첫 해결방안</label>
-                <textarea id="initialSolution" name="initialSolution" maxlength="2000" rows="3" placeholder="내가 생각한 해결방안을 적어 주세요"></textarea>
+                <label for="problem">선택한 사회문제 (필수)</label>
+                <input id="problem" name="problem" maxlength="2000" required placeholder="예: 우리 학교 급식 잔반 문제">
+                <label for="statistics-file">통계자료 파일 (선택)</label>
+                <input id="statistics-file" name="statisticsFile" type="file" accept=".xlsx,.csv,.png,.jpg,.jpeg,.pdf">
+                <p class="record-hint">정리한 엑셀·그래프 파일을 올려도 돼요 (필수 아님). 파일은 저장하거나 AI에 전송하지 않아요.</p>
+                <label for="analysis">통계 분석 결과와 내 해석 (필수)</label>
+                <textarea id="analysis" name="analysis" maxlength="2000" rows="3" required placeholder="어느 기관 자료의 어떤 숫자를 보고, 무엇을 알게 되었나요?"></textarea>
+                <label for="initialSolution">나의 첫 해결방안 (필수)</label>
+                <textarea id="initialSolution" name="initialSolution" maxlength="2000" rows="3" required placeholder="누가, 누구에게, 어떻게 할지 적어 주세요"></textarea>
                 <p class="record-hint">토론을 시작하면 처음 생각으로 보관돼요.</p>
                 <button class="record-button" type="submit">탐구일지를 저장하고 토론 시작 <span aria-hidden="true">→</span></button>
               </form>

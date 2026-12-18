@@ -1,7 +1,7 @@
 (() => {
   const STORAGE_KEY = 'exploration-coach-v1';
-  const fields = ['problem', 'statistics', 'figures', 'analysis', 'initialSolution'];
-  const storedFields = [...fields, 'sdgs', 'source'];
+  const fields = ['problem', 'analysis', 'initialSolution'];
+  const storedFields = [...fields, 'statistics', 'figures', 'sdgs', 'source'];
   const explorationForm = document.querySelector('#exploration-form');
   const comparison = document.querySelector('#comparison');
   const initialText = document.querySelector('#initial-solution-text');
@@ -107,7 +107,7 @@
     if (!value || typeof value !== 'object') throw new Error('invalid');
     const exploration = {};
     for (const field of [...storedFields, 'currentSolution']) {
-      const text = value[field] ?? (field === 'sdgs' || field === 'source' ? '' : undefined);
+      const text = value[field] ?? (['sdgs', 'source', 'statistics', 'figures'].includes(field) ? '' : undefined);
       if (!isText(text, field === 'initialSolution' || field === 'currentSolution')) throw new Error('invalid');
       exploration[field] = text;
     }
@@ -350,19 +350,19 @@
     const started = Boolean(state.exploration);
     const ready = chatReady();
     const hasRecord = hasSavedContent();
-    const currentSolution = state.exploration?.initialSolution || state.draft.initialSolution || '';
+    const currentSolution = state.exploration?.initialSolution || '';
     for (const field of fields) {
       const element = explorationForm.elements[field];
       element.value = state.draft[field] || '';
       element.readOnly = loading || (started && field === 'initialSolution');
     }
-    comparison.hidden = !currentSolution;
+    comparison.hidden = !started;
     exportButton.disabled = !hasRecord || loading;
     exportTextButton.disabled = !hasRecord || loading;
     resetButton.disabled = loading;
     importInput.disabled = loading;
-    revision.disabled = loading || !currentSolution;
-    revisionForm.querySelector('button').disabled = loading || !currentSolution;
+    revision.disabled = loading || !started;
+    revisionForm.querySelector('button').disabled = loading || !started;
     for (const element of [decision, decisionReason, reflection]) element.disabled = loading;
     input.disabled = !ready || loading;
     button.disabled = !ready || loading;
@@ -477,10 +477,10 @@
     if (event.target.name === 'initialSolution' && !state.exploration && state.work.revision === null) {
       revision.value = event.target.value;
     }
-    const firstSolution = state.exploration?.initialSolution || state.draft.initialSolution || '';
+    const firstSolution = state.exploration?.initialSolution || '';
     initialText.textContent = firstSolution || '아직 첫 해결방안을 작성하지 않았어요.';
-    comparison.hidden = !firstSolution;
-    revision.disabled = loading || !firstSolution;
+    comparison.hidden = !state.exploration;
+    revision.disabled = loading || !state.exploration;
     revisionForm.querySelector('button').disabled = revision.disabled;
     input.disabled = !chatReady() || loading;
     button.disabled = input.disabled;
@@ -511,17 +511,26 @@
   explorationForm.addEventListener('submit', (event) => {
     event.preventDefault();
     if (state.exploration || loading) return;
-    if (!explorationForm.elements.initialSolution.value.trim()) {
-      showRecordStatus('나의 첫 해결방안을 적어 주세요.', true);
+    if (!fields.every((field) => explorationForm.elements[field].value.trim())) {
+      showRecordStatus('사회문제, 분석 결과, 첫 해결방안을 모두 적어 주세요.', true);
       return;
     }
+    const draft = { ...state.draft, ...Object.fromEntries(fields.map((field) => [field, explorationForm.elements[field].value.trim()])) };
+    const exploration = { ...Object.fromEntries(storedFields.map((field) => [field, draft[field] || ''])),
+      currentSolution: draft.initialSolution };
+    if (!saveState({ ...state, draft, exploration, rounds: initialRounds(exploration),
+      work: { ...state.work, revision: null } })) return;
+    selectedRound = -1;
+    showRecordStatus('처음 해결방안을 1회차로 저장했어요. 이제 AI와 토론해 보세요.');
+    hydrateInputs();
+    render();
     sendMessage('내 탐구 기록과 해결방안을 바탕으로 토론을 시작해 주세요.');
   });
 
   revisionForm.addEventListener('submit', (event) => {
     event.preventDefault();
     const currentSolution = revision.value.trim();
-    if (!(state.exploration?.initialSolution || state.draft.initialSolution?.trim()) || loading || !currentSolution || !revisionForm.reportValidity()) {
+    if (!state.exploration || loading || !currentSolution || !revisionForm.reportValidity()) {
       if (!currentSolution) showRecordStatus('지금의 해결방안을 입력해 주세요.', true);
       return;
     }
@@ -529,12 +538,6 @@
     const learned = learningInput.value.trim();
     if (privacy.contains(currentSolution) || privacy.containsIn([reason, learned])) {
       showRecordStatus(privacyMessage, true);
-      return;
-    }
-    if (!state.exploration) {
-      if (!saveState({ ...state, work: { ...state.work, revision: currentSolution } })) return;
-      showRecordStatus('지금의 해결방안을 저장했어요. 첫 대화부터 반영돼요.');
-      render();
       return;
     }
     if (currentSolution === state.exploration.currentSolution) {
@@ -621,9 +624,10 @@
     const sections = [
       ['선택한 사회문제', record.problem],
       ...(record.sdgs ? [['관련 SDGs', record.sdgs]] : []),
-      ['통계자료', record.statistics],
+      ...(record.statistics ? [['통계자료', record.statistics]] : []),
       ...(record.source ? [['통계자료 출처', record.source]] : []),
-      ['주요 통계 수치', record.figures], ['데이터 분석 결과', record.analysis],
+      ...(record.figures ? [['주요 통계 수치', record.figures]] : []),
+      ['통계 분석 결과와 내 해석', record.analysis],
       ['처음 작성한 해결방안', record.initialSolution],
     ].map(([label, value]) => `## ${label}\n${value || ''}`);
     const formatConversation = (history) => history.map((item) => {
