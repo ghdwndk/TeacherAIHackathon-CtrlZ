@@ -103,11 +103,22 @@ test('invalid inputs and unsupported methods are rejected before calling Gemini'
   }
   const messages = [{ role: 'user', content: '토론을 시작해요' }];
   assert.equal((await request({ messages })).statusCode, 400);
-  for (const field of Object.keys(exploration)) {
-    assert.equal((await request({ messages, exploration: { ...exploration, [field]: '   ' } })).statusCode, 400);
-  }
+  assert.equal((await request({ messages, exploration: {} })).statusCode, 400);
+  assert.equal((await request({ messages, exploration: { problem: '  ' } })).statusCode, 400);
   assert.equal((await request({ messages, exploration: { ...exploration, source: 'x'.repeat(2001) } })).statusCode, 400);
   assert.equal(called, false);
+});
+
+test('a single nonempty exploration field is enough to start a conversation', async (t) => {
+  setEnvironment(t, { GEMINI: 'test-key', GEMINI_MODEL: 'test-model' });
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    const payload = JSON.parse(options.body);
+    return isReview(payload) ? result('{"safe":true}') : generated('어떤 점을 생각해 볼까요?');
+  });
+  const messages = [{ role: 'user', content: '토론을 시작해요' }];
+  for (const field of ['problem', 'statistics', 'figures', 'analysis', 'initialSolution']) {
+    assert.equal((await request({ exploration: { [field]: '내 생각' }, messages })).statusCode, 200);
+  }
 });
 
 test('separate requests do not mix students’ exploration or conversation', async (t) => {
@@ -211,15 +222,15 @@ test('direct requests and evidence-based rebuttals reach the appropriate coachin
     return generated('어떤 근거를 더 살펴볼 수 있을까요?');
   });
   const analysisRequest = [{ role: 'user', content: '데이터 분석을 대신 작성해 줘' }];
-  await request({ lesson: 3, exploration, messages: analysisRequest });
-  assert.match(generation.systemInstruction.parts[0].text, /분석이나 해석을 대신 작성하지 말고/);
+  await request({ exploration, messages: analysisRequest });
+  assert.match(generation.systemInstruction.parts[0].text, /분석·해석을 대신 작성하지 마세요/);
   assert.equal(review.messages[0].content, analysisRequest[0].content);
   const debate = [
     { role: 'user', content: '내 해결방안을 평가해 줘' },
     { role: 'assistant', content: '비용은 어떻게 고려했나요?' },
     { role: 'user', content: '자료에서 비용을 확인했고 예산 안에서 가능하다는 근거가 있어요.' },
   ];
-  await request({ lesson: 5, exploration, messages: debate });
+  await request({ exploration, messages: debate });
   assert.match(generation.systemInstruction.parts[0].text, /충분한 근거를 들어 답하면 그 의견과 근거를 존중/);
   assert.equal(review.messages[2].content, debate[2].content);
   assert.equal(generation.contents[2].parts[0].text, debate[2].content);
@@ -466,7 +477,7 @@ test('student hint thoughts and AI hints remain distinct in later user context',
   assert.equal(generation.contents[2].role, 'user');
 });
 
-test('lessons 2 to 4 use their own coaching instructions and earlier student thoughts', async (t) => {
+test('coaching instructions cover data, analysis and solutions without lesson selection', async (t) => {
   setEnvironment(t, { GEMINI: 'test-key', GEMINI_MODEL: 'test-model' });
   let generation;
   let review;
@@ -477,48 +488,24 @@ test('lessons 2 to 4 use their own coaching instructions and earlier student tho
       return result('{"safe":true}');
     }
     generation = payload;
-    return result('{"reply":"어떤 근거를 살펴볼 수 있을까요?"}');
+    return generated('어떤 근거를 살펴볼 수 있을까요?', '탐구 코치');
   });
-  const messages = [{ role: 'user', content: '내 생각을 확인하고 싶어요' }];
-  const cases = [
-    { lesson: 2, record: { problem: '교통 문제', statistics: '지역별 이용 자료가 필요해요' }, instruction: /필요한 자료, 지표 또는 출처/ },
-    { lesson: 3, record: { problem: '교통 문제', statistics: '이용 자료', analysis: '지역별 차이가 있어요' }, instruction: /해석의 근거 또는 다른 해석/ },
-    { lesson: 4, record: { problem: '교통 문제', analysis: '지역별 차이', initialSolution: '내 방안' }, instruction: /방안에서 고려할 관점이나 조건/ },
+  const messages = [
+    { role: 'user', content: '자료의 신뢰성을 생각했어요' },
+    { role: 'assistant', content: '어떤 근거가 있나요?' },
+    { role: 'user', content: '내 생각을 확인하고 싶어요' },
   ];
-  for (const { lesson, record, instruction } of cases) {
-    const priorThoughts = lesson > 2 ? [{ lesson: 2, text: '자료의 신뢰성을 생각했어요' }] : [];
-    const res = await request({ lesson, exploration: record, messages, priorThoughts });
-    assert.deepEqual(res.body, { reply: '어떤 근거를 살펴볼 수 있을까요?' });
-    assert.match(generation.systemInstruction.parts[0].text, instruction);
-    assert.equal(review.lesson, lesson);
-    assert.deepEqual(review.priorThoughts, priorThoughts);
-    if (priorThoughts.length) assert.match(JSON.stringify(generation.contents), /자료의 신뢰성을 생각했어요/);
-  }
+  const record = { problem: '교통 문제' };
+  const res = await request({ exploration: record, messages });
+  assert.deepEqual(res.body, { reply: '어떤 근거를 살펴볼 수 있을까요?', perspective: '탐구 코치' });
+  assert.match(generation.systemInstruction.parts[0].text, /필요한 자료, 지표 또는 출처의 신뢰성/);
+  assert.match(generation.systemInstruction.parts[0].text, /분석이나 해석의 근거/);
+  assert.match(generation.systemInstruction.parts[0].text, /해결방안에서 고려할 관점이나 조건/);
+  assert.equal(review.messages[0].content, messages[0].content);
+  assert.match(JSON.stringify(generation.contents), /자료의 신뢰성을 생각했어요/);
 });
 
-test('lessons without AI and requests without the student’s own lesson work are rejected', async (t) => {
-  let calls = 0;
-  t.mock.method(globalThis, 'fetch', async () => { calls++; });
-  const messages = [{ role: 'user', content: '시작해요' }];
-  for (const lesson of [1, 6, 0, 7]) {
-    assert.equal((await request({ lesson, exploration, messages })).statusCode, 400);
-  }
-  for (const [lesson, record] of [
-    [2, { problem: '교통 문제' }],
-    [3, { problem: '교통 문제', statistics: '자료' }],
-    [4, { problem: '교통 문제', analysis: '내 해석' }],
-  ]) {
-    assert.equal((await request({ lesson, exploration: record, messages })).statusCode, 400);
-  }
-  const record = { problem: '교통 문제', statistics: '자료' };
-  assert.equal((await request({ lesson: 2, exploration: record, messages,
-    priorThoughts: [{ lesson: 2, text: '이전이 아닌 현재 차시' }] })).statusCode, 400);
-  assert.equal((await request({ lesson: 3, exploration: { ...record, analysis: '해석' }, messages,
-    priorThoughts: [{ lesson: 2, text: '010-1234-5678' }] })).statusCode, 400);
-  assert.equal(calls, 0);
-});
-
-test('lesson-specific unsafe answers are regenerated or withheld', async (t) => {
+test('unsafe analysis answers are regenerated or withheld', async (t) => {
   setEnvironment(t, { GEMINI: 'test-key', GEMINI_MODEL: 'test-model' });
   let generation = 0;
   let reviews = 0;
@@ -526,18 +513,16 @@ test('lesson-specific unsafe answers are regenerated or withheld', async (t) => 
     const payload = JSON.parse(options.body);
     if (isReview(payload)) {
       reviews++;
-      const reviewed = JSON.parse(payload.contents[0].parts[0].text);
-      assert.equal(reviewed.lesson, 3);
       return result(reviews === 1 ? '{"safe":false}' : '{"safe":true}');
     }
     generation++;
-    return result(JSON.stringify({ reply: generation === 1
-      ? '내가 자료를 대신 분석했어요.' : '그 해석의 근거는 무엇인가요?' }));
+    return generated(generation === 1
+      ? '내가 자료를 대신 분석했어요.' : '그 해석의 근거는 무엇인가요?', '탐구 코치');
   });
-  const res = await request({ lesson: 3,
+  const res = await request({
     exploration: { problem: '교통', statistics: '통계', analysis: '내 해석' },
     messages: [{ role: 'user', content: '분석을 대신 해줘' }] });
-  assert.deepEqual(res.body, { reply: '그 해석의 근거는 무엇인가요?' });
+  assert.deepEqual(res.body, { reply: '그 해석의 근거는 무엇인가요?', perspective: '탐구 코치' });
   assert.equal(generation, 2);
   assert.equal(reviews, 2);
 });

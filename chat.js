@@ -1,22 +1,7 @@
 (() => {
   const STORAGE_KEY = 'exploration-coach-v1';
-  const fields = ['problem', 'sdgs', 'statistics', 'source', 'figures', 'analysis', 'initialSolution'];
-  const requiredByLesson = {
-    2: ['problem', 'statistics'],
-    3: ['problem', 'statistics', 'analysis'],
-    4: ['problem', 'analysis', 'initialSolution'],
-  };
-  const lessonDescriptions = {
-    1: '주변 사회문제를 관찰하고 주제와 관련 SDGs를 직접 정해요. AI는 사용하지 않아요.',
-    2: '필요한 통계자료에 대한 내 생각을 먼저 적고, 자료와 출처를 살펴봐요.',
-    3: '수집한 자료를 보고 내 해석을 먼저 적은 뒤, 해석의 근거를 살펴봐요.',
-    4: '분석 결과를 바탕으로 내 해결방안을 먼저 적고, 고려할 조건을 살펴봐요.',
-    5: '탐구 기록을 완성한 뒤 가상 이해관계자와 토론하고 필요하면 힌트를 사용해요.',
-    6: '최종 해결방안과 탐구 과정의 느낀 점을 직접 정리하고 공유해요. AI는 사용하지 않아요.',
-  };
-  const lessonButtons = [...document.querySelectorAll('.lesson-choice')];
-  const lessonDescription = document.querySelector('#lesson-description');
-  const coachIntro = document.querySelector('#coach-intro');
+  const fields = ['problem', 'statistics', 'figures', 'analysis', 'initialSolution'];
+  const storedFields = [...fields, 'sdgs', 'source'];
   const explorationForm = document.querySelector('#exploration-form');
   const comparison = document.querySelector('#comparison');
   const initialText = document.querySelector('#initial-solution-text');
@@ -34,6 +19,8 @@
   const input = document.querySelector('#chat-message');
   const messages = document.querySelector('#chat-messages');
   const status = document.querySelector('#chat-status');
+  const legacyDrafts = document.querySelector('#legacy-drafts');
+  const legacyDraftsList = document.querySelector('#legacy-drafts-list');
   const button = form.querySelector('button');
   const hintPanel = document.querySelector('#hint-panel');
   const hintDescription = document.querySelector('#hint-description');
@@ -50,7 +37,7 @@
   const privacyDraftMessage = `${privacyMessage} 해당 입력란은 임시 저장하지 않았어요.`;
   function emptyState() {
     return { version: 1, draft: {}, exploration: null, history: [],
-      lesson: 1, lessonHistories: { 2: [], 3: [], 4: [] },
+      lessonHistories: { 2: [], 3: [], 4: [] },
       work: { revision: null, chat: '', hint: '', chats: { 2: '', 3: '', 4: '' } },
       reflection: { decision: '', reason: '', learned: '' } };
   }
@@ -92,7 +79,7 @@
     if (!value || value.version !== 1 || !value.draft || typeof value.draft !== 'object' ||
         !Array.isArray(value.history) || value.history.length % 2 !== 0) throw new Error('invalid');
     const draft = {};
-    for (const field of fields) {
+    for (const field of storedFields) {
       const text = value.draft[field] ?? '';
       if (!isText(text)) throw new Error('invalid');
       draft[field] = text;
@@ -101,12 +88,12 @@
     if (value.exploration !== null) {
       if (!value.exploration || typeof value.exploration !== 'object') throw new Error('invalid');
       exploration = {};
-      for (const field of [...fields, 'currentSolution']) {
-        if (!isText(value.exploration[field], field === 'initialSolution' || field === 'currentSolution')) throw new Error('invalid');
-        exploration[field] = value.exploration[field];
+      for (const field of [...storedFields, 'currentSolution']) {
+        const text = value.exploration[field] ?? (field === 'sdgs' || field === 'source' ? '' : undefined);
+        if (!isText(text, field === 'initialSolution' || field === 'currentSolution')) throw new Error('invalid');
+        exploration[field] = text;
       }
     }
-    if (!exploration && value.history.length) throw new Error('invalid');
     function parseHistory(items) {
       if (!Array.isArray(items) || items.length % 2 !== 0) throw new Error('invalid');
       return items.map((item, index) => {
@@ -143,6 +130,10 @@
       if (!isText(text)) throw new Error('invalid');
       work.chats[lesson] = text;
     }
+    if (!work.chat && work.chats[lesson]) {
+      work.chat = work.chats[lesson];
+      work.chats[lesson] = '';
+    }
     const reflection = {};
     for (const key of ['decision', 'reason', 'learned']) {
       const text = value.reflection?.[key] ?? '';
@@ -150,20 +141,13 @@
       reflection[key] = text;
     }
     if (!['', 'changed', 'maintained'].includes(reflection.decision)) throw new Error('invalid');
-    const restored = { version: 1, draft, exploration, history, lesson, lessonHistories, work, reflection };
-    if (requireExploration && !exploration && !fields.some((field) => draft[field].trim()) &&
-        !Object.values(lessonHistories).some((items) => items.length)) throw new Error('invalid');
+    const restored = { version: 1, draft, exploration,
+      history: [...lessonHistories[2], ...lessonHistories[3], ...lessonHistories[4], ...history],
+      lessonHistories: { 2: [], 3: [], 4: [] }, work, reflection };
+    if (requireExploration && !exploration && !storedFields.some((field) => draft[field].trim()) &&
+        !restored.history.length) throw new Error('invalid');
     if (privacy.containsIn(restored)) throw new Error('privacy');
     return restored;
-  }
-
-  function currentHistory() {
-    return state.lesson === 5 ? state.history : (state.lessonHistories[state.lesson] || []);
-  }
-
-  function withHistory(history, lesson = state.lesson) {
-    return lesson === 5 ? { ...state, history } :
-      { ...state, lessonHistories: { ...state.lessonHistories, [lesson]: history } };
   }
 
   function explorationContext() {
@@ -171,22 +155,14 @@
       currentSolution: state.work.revision ?? state.draft.initialSolution ?? '' };
   }
 
-  function previousThoughts(lesson) {
-    return [2, 3, 4].filter((previous) => previous < lesson).flatMap((previous) =>
-      state.lessonHistories[previous].filter((item) => item.role === 'user')
-        .map((item) => ({ lesson: previous, text: item.content }))).slice(-10);
-  }
-
   function chatReady() {
-    if (state.lesson === 5) return Boolean(state.exploration) && fields.every((field) => state.exploration[field]?.trim());
-    const required = requiredByLesson[state.lesson];
-    return Boolean(required) && required.every((field) => state.draft[field]?.trim());
+    return fields.some((field) => state.draft[field]?.trim());
   }
 
   function hasSavedContent() {
     return Boolean(state.exploration || state.history.length ||
       Object.values(state.lessonHistories).some((history) => history.length) ||
-      fields.some((field) => state.draft[field]?.trim()));
+      storedFields.some((field) => state.draft[field]?.trim()));
   }
 
   function reportButton(text) {
@@ -220,10 +196,10 @@
     bubble.className = 'chat-bubble';
     bubble.textContent = text;
     content.append(name);
-    if (role === 'assistant' && reportable && state.lesson === 5) {
+    if (role === 'assistant' && reportable && perspective && perspective !== '탐구 코치') {
       const label = document.createElement('p');
       label.className = 'perspective-label';
-      label.textContent = perspective ? `가상의 관점: ${perspective}` : '관점이 기록되지 않은 답변';
+      label.textContent = `가상의 관점: ${perspective}`;
       content.append(label);
     }
     content.append(bubble);
@@ -250,23 +226,15 @@
 
   function render() {
     const started = Boolean(state.exploration);
-    const activeAI = state.lesson >= 2 && state.lesson <= 5;
-    const ready = activeAI && chatReady();
+    const ready = chatReady();
     const hasRecord = hasSavedContent();
     const currentSolution = state.exploration?.initialSolution || state.draft.initialSolution || '';
-    for (const choice of lessonButtons) {
-      choice.setAttribute('aria-pressed', String(Number(choice.dataset.lesson) === state.lesson));
-      choice.disabled = loading;
-    }
-    lessonDescription.textContent = lessonDescriptions[state.lesson];
-    coachIntro.textContent = lessonDescriptions[state.lesson];
     for (const field of fields) {
       const element = explorationForm.elements[field];
       element.value = state.draft[field] || '';
       element.readOnly = loading || (started && field === 'initialSolution');
     }
-    explorationForm.querySelector('button').hidden = started || state.lesson !== 5;
-    comparison.hidden = !started && state.lesson !== 6;
+    comparison.hidden = !currentSolution;
     exportButton.disabled = !hasRecord || loading;
     exportTextButton.disabled = !hasRecord || loading;
     resetButton.disabled = loading;
@@ -276,28 +244,32 @@
     for (const element of [decision, decisionReason, reflection]) element.disabled = loading;
     input.disabled = !ready || loading;
     button.disabled = !ready || loading;
-    messages.hidden = !activeAI;
-    form.hidden = !activeAI;
-    const history = currentHistory();
+    const history = state.history;
+    const savedDrafts = Object.values(state.work.chats).filter((text) => text.trim());
+    legacyDrafts.hidden = !savedDrafts.length;
+    legacyDraftsList.replaceChildren(...savedDrafts.map((text) => {
+      const item = document.createElement('p');
+      item.textContent = text;
+      return item;
+    }));
     const last = history[history.length - 1];
     const hintCount = last && last.role === 'assistant' ? (last.hints || []).length : 0;
-    hintPanel.hidden = state.lesson !== 5 || !started || !last || last.role !== 'assistant';
+    hintPanel.hidden = !last || last.role !== 'assistant';
     hintForm.hidden = hintCount >= 3;
     hintHelp.hidden = hintCount < 3;
-    hintThought.disabled = loading;
-    hintButton.disabled = loading;
+    hintThought.disabled = loading || !ready;
+    hintButton.disabled = loading || !ready;
     hintButton.textContent = `${hintCount + 1}단계 힌트 요청`;
     hintDescription.textContent = hintCount < 3
       ? `힌트는 선택 사항이에요. 먼저 내 생각을 적어 주세요. ${['내 생각을 돌아봐요.', '살펴볼 관점이나 조건을 좁혀 봐요.', '확인할 자료나 비교 기준을 생각해 봐요.'][hintCount]}`
       : '새 질문으로 넘어가면 힌트가 다시 시작돼요.';
-    input.placeholder = ready ? '내 생각이나 궁금한 점을 이야기해 보세요' : '이 차시에 필요한 내 생각을 먼저 적어 주세요';
+    input.placeholder = ready ? '내 생각이나 궁금한 점을 이야기해 보세요' : '탐구 기록을 한 항목 이상 먼저 적어 주세요';
     initialText.textContent = currentSolution || '아직 첫 해결방안을 작성하지 않았어요.';
     messages.replaceChildren();
     if (!history.length) {
       addMessage('assistant', ready
         ? '내 생각을 먼저 적은 뒤 궁금한 점을 이야기해 주세요.'
-        : state.lesson === 5 ? '모든 탐구 기록을 작성하고 5차시 토론을 시작해 주세요.'
-          : '이 차시에 필요한 탐구 내용과 내 생각을 먼저 작성해 주세요.');
+        : '탐구 기록을 한 항목 이상 먼저 작성해 주세요.');
     } else {
       for (const item of history) addMessage(item.role, item.content, item.role === 'assistant', item.perspective, item.hints);
     }
@@ -305,7 +277,7 @@
 
   function hydrateInputs() {
     revision.value = state.work.revision ?? state.exploration?.currentSolution ?? state.draft.initialSolution ?? '';
-    input.value = state.lesson === 5 ? state.work.chat : (state.work.chats[state.lesson] || '');
+    input.value = state.work.chat;
     hintThought.value = state.work.hint;
     decision.value = state.reflection.decision;
     decisionReason.value = state.reflection.reason;
@@ -357,11 +329,14 @@
     }
     const firstSolution = state.exploration?.initialSolution || state.draft.initialSolution || '';
     initialText.textContent = firstSolution || '아직 첫 해결방안을 작성하지 않았어요.';
+    comparison.hidden = !firstSolution;
     revision.disabled = loading || !firstSolution;
     revisionForm.querySelector('button').disabled = revision.disabled;
     input.disabled = !chatReady() || loading;
     button.disabled = input.disabled;
-    input.placeholder = input.disabled ? '이 차시에 필요한 내 생각을 먼저 적어 주세요' : '내 생각이나 궁금한 점을 이야기해 보세요';
+    hintThought.disabled = input.disabled;
+    hintButton.disabled = input.disabled;
+    input.placeholder = input.disabled ? '탐구 기록을 한 항목 이상 먼저 적어 주세요' : '내 생각이나 궁금한 점을 이야기해 보세요';
     const hasRecord = hasSavedContent();
     exportButton.disabled = !hasRecord || loading;
     exportTextButton.disabled = !hasRecord || loading;
@@ -372,18 +347,7 @@
   });
 
   input.addEventListener('input', () => {
-    if (state.lesson === 5) saveDraft('work', 'chat', input.value, true);
-    else {
-      const unsafe = privacy.contains(input.value);
-      if (!saveState({ ...state, work: { ...state.work, chats: { ...state.work.chats, [state.lesson]: unsafe ? '' : input.value } } })) return;
-      if (unsafe) {
-        status.classList.add('error');
-        status.textContent = privacyDraftMessage;
-      } else if (status.textContent === privacyDraftMessage) {
-        status.classList.remove('error');
-        status.textContent = '';
-      }
-    }
+    saveDraft('work', 'chat', input.value, true);
   });
 
   hintThought.addEventListener('input', () => {
@@ -394,33 +358,7 @@
   decisionReason.addEventListener('input', () => saveDraft('reflection', 'reason', decisionReason.value));
   reflection.addEventListener('input', () => saveDraft('reflection', 'learned', reflection.value));
 
-  for (const choice of lessonButtons) {
-    choice.addEventListener('click', () => {
-      if (loading) return;
-      const lesson = Number(choice.dataset.lesson);
-      if (!saveState({ ...state, lesson })) return;
-      status.textContent = '';
-      status.classList.remove('error');
-      hydrateInputs();
-      render();
-    });
-  }
-
-  explorationForm.addEventListener('submit', (event) => {
-    event.preventDefault();
-    if (state.lesson !== 5 || state.exploration || loading || !explorationForm.reportValidity()) return;
-    const draft = Object.fromEntries(fields.map((field) => [field, explorationForm.elements[field].value.trim()]));
-    if (fields.some((field) => !draft[field])) {
-      showRecordStatus('빈칸을 모두 채워 주세요.', true);
-      return;
-    }
-    const exploration = { ...draft, currentSolution: state.work.revision?.trim() || draft.initialSolution };
-    if (!saveState({ ...state, draft, exploration, history: [], work: { ...state.work, revision: null } })) return;
-    hydrateInputs();
-    showRecordStatus('처음 해결방안을 저장했어요. 이제 AI와 토론해 보세요.');
-    render();
-    sendMessage('내 탐구 기록과 해결방안을 바탕으로 토론을 시작해 주세요.');
-  });
+  explorationForm.addEventListener('submit', (event) => event.preventDefault());
 
   revisionForm.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -507,8 +445,10 @@
     if (!canExport()) return;
     const record = explorationContext();
     const sections = [
-      ['선택한 사회문제', record.problem], ['관련 SDGs', record.sdgs],
-      ['통계자료', record.statistics], ['통계자료 출처', record.source],
+      ['선택한 사회문제', record.problem],
+      ...(record.sdgs ? [['관련 SDGs', record.sdgs]] : []),
+      ['통계자료', record.statistics],
+      ...(record.source ? [['통계자료 출처', record.source]] : []),
       ['주요 통계 수치', record.figures], ['데이터 분석 결과', record.analysis],
       ['처음 작성한 해결방안', record.initialSolution],
     ].map(([label, value]) => `## ${label}\n${value || ''}`);
@@ -519,11 +459,10 @@
       return [`AI${item.perspective ? ` (가상 관점: ${item.perspective})` : ''}:\n${item.content}`, ...hints].join('\n\n');
     }).join('\n\n');
     const choices = { changed: '수정했어요', maintained: '유지했어요', '': '선택하지 않음' };
-    for (const lesson of [2, 3, 4, 5]) {
-      const history = lesson === 5 ? state.history : state.lessonHistories[lesson];
-      sections.push(`## ${lesson}차시 AI와의 대화${lesson === 5 ? ' 및 힌트' : ''}\n${formatConversation(history) || '(대화 없음)'}`);
-      const unsent = lesson === 5 ? state.work.chat : state.work.chats[lesson];
-      if (unsent.trim()) sections.push(`## ${lesson}차시 미전송 대화 작성 내용\n${unsent}`);
+    sections.push(`## AI와의 대화 및 힌트\n${formatConversation(state.history) || '(대화 없음)'}`);
+    if (state.work.chat.trim()) sections.push(`## 미전송 대화 작성 내용\n${state.work.chat}`);
+    for (const [lesson, unsent] of Object.entries(state.work.chats)) {
+      if (unsent.trim()) sections.push(`## 이전 기록의 미전송 대화 ${lesson}\n${unsent}`);
     }
     if (state.work.hint.trim()) sections.push(`## 미요청 힌트를 위한 작성 내용\n${state.work.hint}`);
     sections.push(`## 최종 해결방안\n${record.currentSolution || ''}`,
@@ -534,31 +473,31 @@
   });
 
   async function reviewImported(restored) {
-    const reviewed = { ...restored, history: [], lessonHistories: { 2: [], 3: [], 4: [] } };
+    const reviewed = { ...restored, history: [] };
     const record = restored.exploration || { ...restored.draft,
       currentSolution: restored.work.revision ?? restored.draft.initialSolution ?? '' };
     let withheld = 0;
-    async function check(messagesToReview, candidate, lesson, hint) {
+    async function check(messagesToReview, candidate, hint) {
       let context = messagesToReview.slice(-21).map(conversationMessage);
-      let body = JSON.stringify({ exploration: record, lesson, messages: context, reviewCandidate: candidate, ...(hint ? { hint } : {}) });
+      let body = JSON.stringify({ exploration: record, messages: context, reviewCandidate: candidate, ...(hint ? { hint } : {}) });
       while (new TextEncoder().encode(body).length > 99000 && context.length > 3) {
         context = context.slice(2);
-        body = JSON.stringify({ exploration: record, lesson, messages: context, reviewCandidate: candidate, ...(hint ? { hint } : {}) });
+        body = JSON.stringify({ exploration: record, messages: context, reviewCandidate: candidate, ...(hint ? { hint } : {}) });
       }
       const data = await requestApi(body);
       if (!data || typeof data.safe !== 'boolean') throw new Error('review');
       return data.safe;
     }
-    for (const lesson of [2, 3, 4, 5]) {
-      const originalHistory = lesson === 5 ? restored.history : restored.lessonHistories[lesson];
-      const target = lesson === 5 ? reviewed.history : reviewed.lessonHistories[lesson];
+    {
+      const originalHistory = restored.history;
+      const target = reviewed.history;
       for (let index = 0; index < originalHistory.length; index += 2) {
         const user = originalHistory[index];
         const original = originalHistory[index + 1];
         target.push(user);
         const safe = await check(target, {
           reply: original.content, ...(original.perspective ? { perspective: original.perspective } : {}),
-        }, lesson);
+        });
         if (!safe) withheld++;
         const assistant = safe
           ? { role: 'assistant', content: original.content, ...(original.perspective ? { perspective: original.perspective } : {}), hints: [] }
@@ -569,7 +508,7 @@
             ...(assistant.perspective ? { perspective: assistant.perspective } : {}),
             previousHints: assistant.hints.map(({ thought, reply }) => ({ thought, reply })) };
           const safeHint = await check([...target, { role: 'user', content: originalHint.thought }],
-            { reply: originalHint.reply }, lesson, hint);
+            { reply: originalHint.reply }, hint);
           if (!safeHint) withheld++;
           assistant.hints.push({ level: originalHint.level, thought: originalHint.thought,
             reply: safeHint ? originalHint.reply : '[안전 검토를 통과하지 못해 표시하지 않는 AI 힌트]' });
@@ -583,8 +522,7 @@
     const file = importInput.files[0];
     importInput.value = '';
     if (!file || loading) return;
-    if ((state.exploration || state.history.length || Object.values(state.lessonHistories).some((history) => history.length) ||
-        fields.some((field) => explorationForm.elements[field].value) || input.value || hintThought.value) &&
+    if ((hasSavedContent() || fields.some((field) => explorationForm.elements[field].value) || input.value || hintThought.value) &&
         !window.confirm('현재 탭의 기록을 불러온 파일로 바꿀까요? 먼저 필요한 기록을 파일로 저장해 주세요.')) return;
     const previousState = state;
     const previousFields = fields.map((field) => explorationForm.elements[field].value);
@@ -645,14 +583,14 @@
   });
 
   async function sendMessage(text) {
-    if (!chatReady() || loading || !text || state.lesson < 2 || state.lesson > 5) return;
+    if (!chatReady() || loading || !text) return;
     if (privacy.contains(text) || privacy.containsIn(state) ||
         privacy.containsIn(fields.map((field) => explorationForm.elements[field].value))) {
       status.classList.add('error');
       status.textContent = privacyMessage;
       return;
     }
-    if (state.lesson === 5 && revision.value.trim() !== state.exploration.currentSolution) {
+    if (state.exploration && revision.value.trim() !== state.exploration.currentSolution) {
       showRecordStatus('변경한 해결방안을 먼저 저장해 주세요.', true);
       revision.focus();
       return;
@@ -663,28 +601,31 @@
     status.textContent = '탐구 코치가 답변을 생각하고 있어요…';
     const pending = addMessage('user', text);
     const nextMessage = { role: 'user', content: text };
-    const lesson = state.lesson;
-    const history = currentHistory();
+    const history = state.history;
     const exploration = explorationContext();
-    const priorThoughts = previousThoughts(lesson);
     let recent = history.slice(-20).map(conversationMessage);
-    let body = JSON.stringify({ exploration, lesson, priorThoughts, messages: [...recent, nextMessage] });
+    let body = JSON.stringify({ exploration, messages: [...recent, nextMessage] });
     while (new TextEncoder().encode(body).length > 99000 && recent.length) {
       recent = recent.slice(2);
-      body = JSON.stringify({ exploration, lesson, priorThoughts, messages: [...recent, nextMessage] });
+      body = JSON.stringify({ exploration, messages: [...recent, nextMessage] });
     }
 
     try {
       const data = await requestApi(body);
-      if (!isText(data.reply, true, 8000) || (lesson === 5 && !data.fallback && !isText(data.perspective, true, 100)) ||
+      if (!isText(data.reply, true, 8000) || (!data.fallback && !isText(data.perspective, true, 100)) ||
           privacy.containsIn({ reply: data.reply, perspective: data.perspective })) throw new Error('안전한 답변을 가져오지 못했어요. 선생님께 알려 주세요.');
-      const updated = { ...withHistory([...history, nextMessage,
-        { role: 'assistant', content: data.reply, ...(data.perspective ? { perspective: data.perspective } : {}), hints: [] }], lesson),
-      work: lesson === 5 ? { ...state.work, chat: '', hint: '' } :
-        { ...state.work, chats: { ...state.work.chats, [lesson]: '' } } };
+      const savedExploration = !state.exploration && state.draft.initialSolution?.trim()
+        ? { ...Object.fromEntries(storedFields.map((field) => [field, state.draft[field] || ''])),
+          currentSolution: exploration.currentSolution?.trim() || state.draft.initialSolution }
+        : state.exploration;
+      const updated = { ...state, exploration: savedExploration,
+        history: [...history, nextMessage,
+          { role: 'assistant', content: data.reply, ...(data.perspective ? { perspective: data.perspective } : {}), hints: [] }],
+        work: { ...state.work, chat: '', hint: '', ...(savedExploration ? { revision: null } : {}) } };
       if (!saveState(updated)) state = updated;
+      if (savedExploration) revision.value = savedExploration.currentSolution;
       input.value = '';
-      if (lesson === 5) hintThought.value = '';
+      hintThought.value = '';
       status.textContent = data.fallback ? '안전하게 확인되지 않아 준비된 질문을 보여 드려요. 선생님께 도움을 요청할 수 있어요.' : '';
     } catch (error) {
       pending.remove();
@@ -712,14 +653,14 @@
     const thought = hintThought.value.trim();
     const last = state.history[state.history.length - 1];
     const previousHints = last?.hints || [];
-    if (state.lesson !== 5 || !chatReady() || loading || !last || last.role !== 'assistant' ||
+    if (!chatReady() || loading || !last || last.role !== 'assistant' ||
         previousHints.length >= 3 || !thought || !hintForm.reportValidity()) return;
     if (privacy.contains(thought) || privacy.containsIn(state)) {
       status.classList.add('error');
       status.textContent = privacyMessage;
       return;
     }
-    if (revision.value.trim() !== state.exploration.currentSolution) {
+    if (state.exploration && revision.value.trim() !== state.exploration.currentSolution) {
       showRecordStatus('변경한 해결방안을 먼저 저장해 주세요.', true);
       revision.focus();
       return;
@@ -727,12 +668,12 @@
     const level = previousHints.length + 1;
     const hint = { level, ...(last.perspective ? { perspective: last.perspective } : {}),
       previousHints: previousHints.map(({ thought: earlierThought, reply }) => ({ thought: earlierThought, reply })) };
-    const priorThoughts = previousThoughts(5);
+    const exploration = explorationContext();
     let recent = state.history.slice(-20).map(({ role, content }) => ({ role, content }));
-    let body = JSON.stringify({ lesson: 5, exploration: state.exploration, priorThoughts, messages: [...recent, { role: 'user', content: thought }], hint });
+    let body = JSON.stringify({ exploration, messages: [...recent, { role: 'user', content: thought }], hint });
     while (new TextEncoder().encode(body).length > 99000 && recent.length > 2) {
       recent = recent.slice(2);
-      body = JSON.stringify({ lesson: 5, exploration: state.exploration, priorThoughts, messages: [...recent, { role: 'user', content: thought }], hint });
+      body = JSON.stringify({ exploration, messages: [...recent, { role: 'user', content: thought }], hint });
     }
     loading = true;
     render();
