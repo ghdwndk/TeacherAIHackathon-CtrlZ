@@ -494,7 +494,46 @@ test('hint requests include the student thought and previous stages and use the 
   }
 });
 
-test('hint validation blocks missing thoughts, skipped stages and personal information before Gemini', async (t) => {
+test('a first hint uses the existing conversation without inventing a student thought', async (t) => {
+  setEnvironment(t, { GEMINI: 'test-key', GEMINI_MODEL: 'test-model' });
+  const messages = [
+    { role: 'user', content: '학생의 실제 대화' },
+    { role: 'assistant', content: '어떤 점을 생각할까요?', perspective: '지역 주민' },
+  ];
+  const hint = { level: 1, perspective: '지역 주민', previousHints: [] };
+  const payloads = [];
+  let reviewCount = 0;
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    const payload = JSON.parse(options.body);
+    payloads.push(payload);
+    if (isReview(payload)) return result(JSON.stringify({ safe: ++reviewCount > 1 }));
+    return generated('어떤 점이 중요한가요?');
+  });
+  const response = await request({ exploration, messages, hint });
+  assert.deepEqual(response.body, { reply: '어떤 점이 중요한가요?' });
+  assert.equal(payloads.length, 4);
+  for (const payload of [payloads[0], payloads[2]]) {
+    assert.deepEqual(payload.contents.map((item) => item.role), ['user', 'model', 'user']);
+    assert.equal(payload.contents[0].parts[0].text, messages[0].content);
+    assert.equal(payload.contents[1].parts.at(-1).text, messages[1].content);
+    assert.match(payload.contents[2].parts[0].text, /학생이 새 생각을 작성한 것은 아닙니다/);
+    assert.match(JSON.stringify(payload.contents[2]), /학생이 작성한 탐구 기록.*힌트 요청 정보/);
+    assert.match(payload.systemInstruction.parts[0].text, /별도로 적은 생각이 없다면 만들어내지 마세요/);
+  }
+  assert.match(payloads[2].contents.at(-1).parts.at(-1).text, /안전 검토를 통과하지 못했습니다/);
+  const reviewed = JSON.parse(payloads[3].contents[0].parts[0].text);
+  assert.deepEqual(reviewed.messages, messages);
+  assert.deepEqual(reviewed.hint, hint);
+  assert.deepEqual((await request({ exploration, messages, hint,
+    reviewCandidate: { reply: '어떤 점이 중요한가요?' } })).body, { safe: true });
+
+  const nextMessages = [messages[0], { ...messages[1], hints: [{ reply: response.body.reply }] },
+    { role: 'user', content: '생각을 이어갈게요' }];
+  assert.equal((await request({ exploration, messages: nextMessages })).statusCode, 200);
+  assert.match(JSON.stringify(payloads.at(-2).contents), /이전 힌트 이용 기록/);
+});
+
+test('hint validation blocks invalid stages and personal information before Gemini', async (t) => {
   setEnvironment(t, { GEMINI: 'test-key', GEMINI_MODEL: 'test-model' });
   let calls = 0;
   t.mock.method(globalThis, 'fetch', async () => { calls++; return result(''); });
@@ -513,6 +552,12 @@ test('hint validation blocks missing thoughts, skipped stages and personal infor
     assert.equal((await request({ exploration, messages, hint })).statusCode, 400);
   }
   assert.equal((await request({ exploration, messages: [messages[0]], hint: { level: 1, previousHints: [] } })).statusCode, 400);
+  assert.equal((await request({ exploration, messages: messages.slice(0, 2), hint: {
+    level: 2, previousHints: [{ thought: '생각', reply: '질문' }],
+  } })).statusCode, 400);
+  assert.equal((await request({ exploration, messages: messages.slice(0, 2) })).statusCode, 400);
+  assert.equal((await request({ exploration, messages: [messages[0], { role: 'assistant', content: '010-1234-5678' }],
+    hint: { level: 1, previousHints: [] } })).statusCode, 400);
   assert.equal((await request({ exploration, messages: [...messages.slice(0, 2), { role: 'user', content: '010-1234-5678' }], hint: { level: 1, previousHints: [] } })).statusCode, 400);
   assert.equal(calls, 0);
 });

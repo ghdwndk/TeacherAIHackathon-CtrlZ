@@ -25,7 +25,6 @@
   const hintPanel = document.querySelector('#hint-panel');
   const hintDescription = document.querySelector('#hint-description');
   const hintForm = document.querySelector('#hint-form');
-  const hintThought = document.querySelector('#hint-thought');
   const hintButton = document.querySelector('#hint-button');
   const hintHelp = document.querySelector('#hint-help');
   const reportDialog = document.querySelector('#report-dialog');
@@ -145,9 +144,10 @@
         if (item.perspective !== undefined && !isText(item.perspective, true, 100)) throw new Error('invalid');
         if (item.hints !== undefined && (!Array.isArray(item.hints) || item.hints.length > 3)) throw new Error('invalid');
         const hints = (item.hints || []).map((hint, hintIndex) => {
-          if (!hint || hint.level !== hintIndex + 1 || !isText(hint.thought, true) ||
+          if (!hint || hint.level !== hintIndex + 1 || (hint.level > 1 && hint.thought === undefined) ||
+              (hint.thought !== undefined && !isText(hint.thought, true)) ||
               !isText(hint.reply, true, 8000)) throw new Error('invalid');
-          return { level: hint.level, thought: hint.thought, reply: hint.reply };
+          return { level: hint.level, ...(hint.thought ? { thought: hint.thought } : {}), reply: hint.reply };
         });
         return { role, content: item.content, ...(item.perspective ? { perspective: item.perspective } : {}), hints };
       });
@@ -263,11 +263,14 @@
         entry.className = 'hint-entry';
         const title = document.createElement('strong');
         title.textContent = `${hint.level}단계 힌트`;
-        const thought = document.createElement('p');
-        thought.textContent = `내 생각: ${hint.thought}`;
+        if (hint.thought) {
+          const thought = document.createElement('p');
+          thought.textContent = `내 생각: ${hint.thought}`;
+          entry.append(title, thought);
+        } else entry.append(title);
         const answer = document.createElement('p');
         answer.textContent = hint.reply;
-        entry.append(title, thought, answer, reportButton(hint.reply));
+        entry.append(answer, reportButton(hint.reply));
         content.append(entry);
       }
     }
@@ -368,6 +371,7 @@
     button.disabled = !ready || loading;
     const history = state.history;
     const savedDrafts = Object.values(state.work.chats).filter((text) => text.trim());
+    if (state.work.hint.trim()) savedDrafts.push(`이전에 힌트를 위해 작성한 생각: ${state.work.hint}`);
     legacyDrafts.hidden = !savedDrafts.length;
     legacyDraftsList.replaceChildren(...savedDrafts.map((text) => {
       const item = document.createElement('p');
@@ -377,14 +381,10 @@
     const last = history[history.length - 1];
     const hintCount = last && last.role === 'assistant' ? (last.hints || []).length : 0;
     hintPanel.hidden = !last || last.role !== 'assistant';
-    hintForm.hidden = hintCount >= 3;
-    hintHelp.hidden = hintCount < 3;
-    hintThought.disabled = loading || !ready;
+    hintForm.hidden = hintCount >= 1;
+    hintHelp.hidden = hintCount < 1;
     hintButton.disabled = loading || !ready;
-    hintButton.textContent = `${hintCount + 1}단계 힌트 요청`;
-    hintDescription.textContent = hintCount < 3
-      ? `힌트는 선택 사항이에요. 먼저 내 생각을 적어 주세요. ${['내 생각을 돌아봐요.', '살펴볼 관점이나 조건을 좁혀 봐요.', '확인할 자료나 비교 기준을 생각해 봐요.'][hintCount]}`
-      : '새 질문으로 넘어가면 힌트가 다시 시작돼요.';
+    hintDescription.textContent = hintCount < 1 ? '힌트는 필요할 때만 사용해요.' : '힌트를 확인하고 내 생각을 이어가 보세요.';
     input.placeholder = ready ? '내 생각이나 궁금한 점을 이야기해 보세요' : '탐구 기록을 한 항목 이상 먼저 적어 주세요';
     initialText.textContent = currentSolution || '아직 첫 해결방안을 작성하지 않았어요.';
     messages.replaceChildren();
@@ -401,7 +401,6 @@
   function hydrateInputs() {
     revision.value = state.work.revision ?? state.exploration?.currentSolution ?? state.draft.initialSolution ?? '';
     input.value = state.work.chat;
-    hintThought.value = state.work.hint;
     decision.value = state.reflection.decision;
     decisionReason.value = state.reflection.reason;
     reflection.value = state.reflection.learned;
@@ -484,7 +483,6 @@
     revisionForm.querySelector('button').disabled = revision.disabled;
     input.disabled = !chatReady() || loading;
     button.disabled = input.disabled;
-    hintThought.disabled = input.disabled;
     hintButton.disabled = input.disabled;
     input.placeholder = input.disabled ? '탐구 기록을 한 항목 이상 먼저 적어 주세요' : '내 생각이나 궁금한 점을 이야기해 보세요';
     const hasRecord = hasSavedContent();
@@ -498,10 +496,6 @@
 
   input.addEventListener('input', () => {
     saveDraft('work', 'chat', input.value, true);
-  });
-
-  hintThought.addEventListener('input', () => {
-    saveDraft('work', 'hint', hintThought.value, true);
   });
 
   decision.addEventListener('change', () => saveDraft('reflection', 'decision', decision.value));
@@ -559,7 +553,7 @@
   function canExport() {
     if (loading || !hasSavedContent()) return false;
     if (privacy.containsIn(state) || privacy.containsIn([
-      revision.value, input.value, hintThought.value, decisionReason.value, reflection.value,
+      revision.value, input.value, decisionReason.value, reflection.value,
       ...fields.map((field) => explorationForm.elements[field].value),
     ])) {
       showRecordStatus(privacyMessage, true);
@@ -633,7 +627,7 @@
     const formatConversation = (history) => history.map((item) => {
       if (item.role === 'user') return `학생:\n${item.content}`;
       const hints = (item.hints || []).map((hint) =>
-        `${hint.level}단계 힌트 요청 시 학생의 생각:\n${hint.thought}\nAI 힌트:\n${hint.reply}`);
+        `${hint.thought ? `${hint.level}단계 힌트 요청 시 학생의 생각:\n${hint.thought}\n` : ''}AI ${hint.level}단계 힌트:\n${hint.reply}`);
       return [`AI${item.perspective ? ` (가상 관점: ${item.perspective})` : ''}:\n${item.content}`, ...hints].join('\n\n');
     }).join('\n\n');
     const choices = { changed: '수정했어요', maintained: '유지했어요', '': '선택하지 않음' };
@@ -656,7 +650,7 @@
       currentSolution: restored.work.revision ?? restored.draft.initialSolution ?? '' };
     let withheld = 0;
     async function check(messagesToReview, candidate, hint) {
-      let context = messagesToReview.slice(-21).map(conversationMessage);
+      let context = messagesToReview.slice(-(messagesToReview.length % 2 ? 21 : 20)).map(conversationMessage);
       let body = JSON.stringify({ exploration: record, messages: context, reviewCandidate: candidate, ...(hint ? { hint } : {}) });
       while (new TextEncoder().encode(body).length > 99000 && context.length > 3) {
         context = context.slice(2);
@@ -685,10 +679,10 @@
           const hint = { level: originalHint.level,
             ...(assistant.perspective ? { perspective: assistant.perspective } : {}),
             previousHints: assistant.hints.map(({ thought, reply }) => ({ thought, reply })) };
-          const safeHint = await check([...target, { role: 'user', content: originalHint.thought }],
-            { reply: originalHint.reply }, hint);
+          const hintContext = originalHint.thought ? [...target, { role: 'user', content: originalHint.thought }] : target;
+          const safeHint = await check(hintContext, { reply: originalHint.reply }, hint);
           if (!safeHint) withheld++;
-          assistant.hints.push({ level: originalHint.level, thought: originalHint.thought,
+          assistant.hints.push({ level: originalHint.level, ...(originalHint.thought ? { thought: originalHint.thought } : {}),
             reply: safeHint ? originalHint.reply : '[안전 검토를 통과하지 못해 표시하지 않는 AI 힌트]' });
         }
       }
@@ -700,14 +694,13 @@
     const file = importInput.files[0];
     importInput.value = '';
     if (!file || loading) return;
-    if ((hasSavedContent() || fields.some((field) => explorationForm.elements[field].value) || input.value || hintThought.value) &&
+    if ((hasSavedContent() || fields.some((field) => explorationForm.elements[field].value) || input.value) &&
         !window.confirm('현재 탭의 기록을 불러온 파일로 바꿀까요? 먼저 필요한 기록을 파일로 저장해 주세요.')) return;
     const previousState = state;
     const previousFields = fields.map((field) => explorationForm.elements[field].value);
     const previousRevision = revision.value;
     const previousInput = input.value;
-    const previousHintThought = hintThought.value;
-    if (privacy.containsIn([...previousFields, previousRevision, previousInput, previousHintThought,
+    if (privacy.containsIn([...previousFields, previousRevision, previousInput,
       decisionReason.value, reflection.value])) {
       showRecordStatus(privacyMessage, true);
       return;
@@ -724,7 +717,7 @@
         throw new Error('invalid');
       }
       const restored = readState(parsed, true);
-      if (state !== previousState || revision.value !== previousRevision || input.value !== previousInput || hintThought.value !== previousHintThought ||
+      if (state !== previousState || revision.value !== previousRevision || input.value !== previousInput ||
           fields.some((field, index) => explorationForm.elements[field].value !== previousFields[index])) {
         showRecordStatus('기록이 변경되어 불러오기를 취소했어요. 다시 시도해 주세요.', true);
         return;
@@ -819,11 +812,10 @@
         rounds: !state.exploration && savedExploration ? initialRounds(savedExploration) : state.rounds,
         history: [...history, nextMessage,
           { role: 'assistant', content: data.reply, ...(data.perspective ? { perspective: data.perspective } : {}), hints: [] }],
-        work: { ...state.work, chat: '', hint: '', ...(savedExploration ? { revision: null } : {}) } };
+        work: { ...state.work, chat: '', ...(savedExploration ? { revision: null } : {}) } };
       if (!saveState(updated)) state = updated;
       if (savedExploration) revision.value = savedExploration.currentSolution;
       input.value = '';
-      hintThought.value = '';
       status.textContent = data.fallback ? '안전하게 확인되지 않아 준비된 질문을 보여 드려요. 선생님께 도움을 요청할 수 있어요.' : '';
     } catch (error) {
       pending.remove();
@@ -848,12 +840,11 @@
 
   hintForm.addEventListener('submit', async (event) => {
     event.preventDefault();
-    const thought = hintThought.value.trim();
     const last = state.history[state.history.length - 1];
     const previousHints = last?.hints || [];
     if (!chatReady() || loading || !last || last.role !== 'assistant' ||
-        previousHints.length >= 3 || !thought || !hintForm.reportValidity()) return;
-    if (privacy.contains(thought) || privacy.containsIn(state)) {
+        previousHints.length >= 1) return;
+    if (privacy.containsIn(state) || privacy.containsIn(fields.map((field) => explorationForm.elements[field].value))) {
       status.classList.add('error');
       status.textContent = privacyMessage;
       return;
@@ -863,15 +854,13 @@
       revision.focus();
       return;
     }
-    const level = previousHints.length + 1;
-    const hint = { level, ...(last.perspective ? { perspective: last.perspective } : {}),
-      previousHints: previousHints.map(({ thought: earlierThought, reply }) => ({ thought: earlierThought, reply })) };
+    const hint = { level: 1, ...(last.perspective ? { perspective: last.perspective } : {}), previousHints: [] };
     const exploration = explorationContext();
-    let recent = state.history.slice(-20).map(({ role, content }) => ({ role, content }));
-    let body = JSON.stringify({ exploration, messages: [...recent, { role: 'user', content: thought }], hint });
+    let recent = state.history.slice(-20).map(conversationMessage);
+    let body = JSON.stringify({ exploration, messages: recent, hint });
     while (new TextEncoder().encode(body).length > 99000 && recent.length > 2) {
       recent = recent.slice(2);
-      body = JSON.stringify({ exploration, messages: [...recent, { role: 'user', content: thought }], hint });
+      body = JSON.stringify({ exploration, messages: recent, hint });
     }
     loading = true;
     render();
@@ -886,11 +875,10 @@
         return;
       }
       const history = [...state.history];
-      history[history.length - 1] = { ...last, hints: [...previousHints, { level, thought, reply: data.reply }] };
-      const updated = { ...state, history, work: { ...state.work, hint: '' } };
+      history[history.length - 1] = { ...last, hints: [{ level: 1, reply: data.reply }] };
+      const updated = { ...state, history };
       if (!saveState(updated)) state = updated;
-      hintThought.value = '';
-      status.textContent = level === 3 ? '더 어려우면 선생님께 도움을 요청해 보세요.' : '힌트를 확인하고 내 생각을 이어가 보세요.';
+      status.textContent = '힌트를 확인하고 내 생각을 이어가 보세요.';
     } catch (error) {
       status.classList.add('error');
       status.textContent = error instanceof Error && error.name !== 'TypeError'
@@ -899,8 +887,7 @@
     } finally {
       loading = false;
       render();
-      if (level < 3) hintThought.focus();
-      else input.focus();
+      input.focus();
     }
   });
 
