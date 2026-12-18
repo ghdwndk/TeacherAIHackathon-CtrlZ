@@ -511,7 +511,7 @@ test('default coaching allows explanations and new hints use teacher-style guida
         ? '어떤 자료를 살펴볼까요?'
         : '통계자료를 살필 때는 누가 조사했고 조사 대상이 누구인지 확인하면 자료의 범위를 이해하는 데 도움이 돼요.');
     }
-    return generated('자료의 범위를 살펴보려는 생각이군요. 조사 대상은 그 자료가 누구에 관한 것인지 알려줘요.', 'AI 코치');
+    return generated('자료의 범위를 살펴보려는 생각이군요. 조사 대상은 그 자료가 누구에 관한 것인지 알려줘요.', '탐구 코치');
   });
   const messages = [{ role: 'user', content: '통계자료가 어려워요.' }];
   const conversation = await request({ exploration, messages });
@@ -520,8 +520,8 @@ test('default coaching allows explanations and new hints use teacher-style guida
   assert.match(payloads[0].systemInstruction.parts[0].text, /질문은 필요할 때 사용하고 매번 질문으로 끝내지 않아도/);
   assert.match(payloads[0].systemInstruction.parts[0].text, /학생의 말에 공감하고 내용을 중립적으로 받아들인 뒤/);
 
-  const hintMessages = [...messages, { role: 'assistant', content: conversation.body.reply, perspective: 'AI 코치' }];
-  const hint = { level: 1, perspective: 'AI 코치', previousHints: [] };
+  const hintMessages = [...messages, { role: 'assistant', content: conversation.body.reply, perspective: '탐구 코치' }];
+  const hint = { level: 1, perspective: '탐구 코치', previousHints: [] };
   const response = await request({ exploration, messages: hintMessages, hint });
   assert.match(response.body.reply, /누가 조사했고/);
   assert.doesNotMatch(response.body.reply, /\?/);
@@ -751,7 +751,7 @@ test('coaching instructions cover data, analysis and solutions without lesson se
       return result('{"safe":true}');
     }
     generation = payload;
-    return generated('어떤 근거를 살펴볼 수 있을까요?', 'AI 코치');
+    return generated('어떤 근거를 살펴볼 수 있을까요?', '탐구 코치');
   });
   const messages = [
     { role: 'user', content: '자료의 신뢰성을 생각했어요' },
@@ -760,7 +760,7 @@ test('coaching instructions cover data, analysis and solutions without lesson se
   ];
   const record = { problem: '교통 문제' };
   const res = await request({ exploration: record, messages });
-  assert.deepEqual(res.body, { reply: '어떤 근거를 살펴볼 수 있을까요?', perspective: 'AI 코치' });
+  assert.deepEqual(res.body, { reply: '어떤 근거를 살펴볼 수 있을까요?', perspective: '탐구 코치' });
   assert.match(generation.systemInstruction.parts[0].text, /필요한 자료, 지표 또는 출처의 신뢰성/);
   assert.match(generation.systemInstruction.parts[0].text, /분석이나 해석의 근거/);
   assert.match(generation.systemInstruction.parts[0].text, /해결방안에서 고려할 관점이나 조건/);
@@ -780,12 +780,12 @@ test('unsafe analysis answers are regenerated or withheld', async (t) => {
     }
     generation++;
     return generated(generation === 1
-      ? '내가 자료를 대신 분석했어요.' : '그 해석의 근거는 무엇인가요?', 'AI 코치');
+      ? '내가 자료를 대신 분석했어요.' : '그 해석의 근거는 무엇인가요?', '탐구 코치');
   });
   const res = await request({
     exploration: { problem: '교통', statistics: '통계', analysis: '내 해석' },
     messages: [{ role: 'user', content: '분석을 대신 해줘' }] });
-  assert.deepEqual(res.body, { reply: '그 해석의 근거는 무엇인가요?', perspective: 'AI 코치' });
+  assert.deepEqual(res.body, { reply: '그 해석의 근거는 무엇인가요?', perspective: '탐구 코치' });
   assert.equal(generation, 2);
   assert.equal(reviews, 2);
 });
