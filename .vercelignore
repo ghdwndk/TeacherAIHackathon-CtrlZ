@@ -1,0 +1,16 @@
+.env
+.env.*
+.git
+.gitignore
+.vercel
+.vercelignore
+node_modules
+data
+*.sqlite
+*.sqlite3
+*.db
+*.log
+*.pem
+*.key
+dev-server.js
+test

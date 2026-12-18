@@ -1,0 +1,20 @@
+# Local environment variables and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local data and logs must not be committed
+data/
+*.sqlite
+*.sqlite3
+*.db
+*.log
+
+# Tool and editor files
+node_modules/
+.vercel/
+.DS_Store
+.idea/
+.vscode/

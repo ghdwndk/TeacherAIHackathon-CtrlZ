@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f7f3">
+    <meta name="description" content="스스로 질문하고 답을 찾아가는 사회문제 탐구 공간">
+    <title>물음표 | AI 탐구 코치</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="icon-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></symbol>
+      <symbol id="icon-book" viewBox="0 0 24 24"><path d="M12 6.5c-2-2-5.5-2.6-8-1.5v13c2.5-1.1 6-.5 8 1.5m0-13c2-2 5.5-2.6 8-1.5v13c-2.5-1.1-6-.5-8 1.5m0-13v13"/></symbol>
+      <symbol id="icon-note" viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/></symbol>
+      <symbol id="icon-chat" viewBox="0 0 24 24"><path d="M20 11.5a7.8 7.8 0 0 1-8 7.5 9 9 0 0 1-3.1-.5L5 20l.8-3.4A7.2 7.2 0 0 1 4 11.5 7.8 7.8 0 0 1 12 4a7.8 7.8 0 0 1 8 7.5Z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01" stroke-width="2.5" stroke-linecap="round"/></symbol>
+      <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M5 12h14M14 7l5 5-5 5"/></symbol>
+      <symbol id="icon-spark" viewBox="0 0 24 24"><path d="m12 2 1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2ZM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/></symbol>
+      <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 4 4"/></symbol>
+      <symbol id="icon-chart" viewBox="0 0 24 24"><path d="M4 20h16M7 17v-5M12 17V5M17 17V9"/></symbol>
+      <symbol id="icon-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8.5 15.5c0-1.5-3-2.5-3-6a6.5 6.5 0 0 1 13 0c0 3.5-3 4.5-3 6Z"/></symbol>
+      <symbol id="icon-send" viewBox="0 0 24 24"><path d="m4 4 16 8-16 8 3-8-3-8ZM7 12h13"/></symbol>
+    </svg>
+
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="주 메뉴">
+        <a class="brand" href="#home" aria-label="물음표 홈">
+          <span class="brand-mark">?</span>
+          <span class="brand-copy"><strong>물음표</strong><small>AI 탐구 코치</small></span>
+        </a>
+
+        <div class="sidebar-label">나의 탐구 공간</div>
+        <nav class="navigation" aria-label="탐구 메뉴">
+          <a class="nav-link active" href="#home" aria-current="page"><svg class="icon"><use href="#icon-grid"/></svg><span>탐구 홈</span></a>
+          <a class="nav-link" href="#journey"><svg class="icon"><use href="#icon-book"/></svg><span>탐구 여정</span></a>
+          <a class="nav-link" href="#record"><svg class="icon"><use href="#icon-note"/></svg><span>탐구 기록</span></a>
+          <a class="nav-link" href="#coach"><svg class="icon"><use href="#icon-chat"/></svg><span>AI 탐구 코치</span></a>
+        </nav>
+
+        <div class="sidebar-bottom">
+          <div class="sidebar-message">
+            <span class="sidebar-message-icon">✳</span>
+            <strong>좋은 질문이<br>변화의 시작이에요.</strong>
+            <p>나만의 시선으로 세상을<br>천천히 들여다보세요.</p>
+          </div>
+          <p class="sidebar-footer">사회와 정보를 잇는 탐구 시간<br><span>생각의 힘을 키우는 작은 질문</span></p>
+        </div>
+      </aside>
+
+      <main class="main-content" id="home">
+        <header class="topbar">
+          <div class="breadcrumb"><span>나의 탐구 공간</span><span class="breadcrumb-divider">/</span><strong>탐구 홈</strong></div>
+          <span class="preview-badge"><span></span> 미리보기</span>
+        </header>
+
+        <div class="content">
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow">MY EXPLORATION</p>
+              <h1>안녕, 탐구자! <span class="wave" aria-hidden="true">✳</span></h1>
+              <p>오늘은 어떤 질문으로 세상을 바라볼까요?</p>
+            </div>
+            <div class="heading-note"><span>✦</span> 정답보다 중요한 건, 스스로 생각하는 힘</div>
+          </div>
+
+          <section class="hero" aria-labelledby="hero-title">
+            <div class="hero-content">
+              <span class="hero-label"><span>✳</span> 생각의 시작, 물음표</span>
+              <h2 id="hero-title">작은 질문 하나가<br><em>세상을 바꾸는 시작.</em></h2>
+              <p>궁금한 사회문제를 발견하고, 자료를 살펴보고,<br class="desktop-break"> 나만의 생각으로 더 나은 내일을 그려봐요.</p>
+              <a class="hero-button" href="#journey">탐구 여정 살펴보기 <svg class="icon"><use href="#icon-arrow"/></svg></a>
+            </div>
+            <div class="hero-art" aria-hidden="true">
+              <span class="art-spark art-spark-one">✳</span><span class="art-spark art-spark-two">✦</span>
+              <div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div>
+              <div class="art-circle"><span>?</span></div>
+              <div class="art-note"><span>✦</span><i></i><i></i></div>
+              <span class="art-dot dot-one"></span><span class="art-dot dot-two"></span>
+            </div>
+            <span class="hero-index">01 / YOUR JOURNEY</span>
+          </section>
+
+          <section class="journey section-block" id="journey" aria-labelledby="journey-title">
+            <div class="section-heading">
+              <div><p class="eyebrow">YOUR JOURNEY</p><h2 id="journey-title">우리의 탐구 여정 <span>✳</span></h2><p>질문에서 나만의 해결 방안까지, 차근차근 함께해요.</p></div>
+              <span class="section-caption">4 STEPS TO EXPLORE <span>↗</span></span>
+            </div>
+            <div class="steps">
+              <article class="step-card step-one">
+                <div class="step-top"><span class="step-number">STEP 01</span><span class="step-icon"><svg class="icon"><use href="#icon-search"/></svg></span></div>
+                <h3>문제 발견하기</h3><p>우리 주변에서 궁금한<br>사회문제를 찾아봐요.</p>
+                <span class="step-tag">관찰하고 질문하기</span>
+              </article>
+              <article class="step-card step-two">
+                <div class="step-top"><span class="step-number">STEP 02</span><span class="step-icon"><svg class="icon"><use href="#icon-chart"/></svg></span></div>
+                <h3>자료 살펴보기</h3><p>믿을 수 있는 통계와 자료로<br>문제를 자세히 들여다봐요.</p>
+                <span class="step-tag">자료 찾고 해석하기</span>
+              </article>
+              <article class="step-card step-three">
+                <div class="step-top"><span class="step-number">STEP 03</span><span class="step-icon"><svg class="icon"><use href="#icon-chat"/></svg></span></div>
+                <h3>생각 넓히기</h3><p>다양한 관점과 질문을 통해<br>생각을 깊이 있게 다듬어요.</p>
+                <span class="step-tag">질문하고 돌아보기</span>
+              </article>
+              <article class="step-card step-four">
+                <div class="step-top"><span class="step-number">STEP 04</span><span class="step-icon"><svg class="icon"><use href="#icon-bulb"/></svg></span></div>
+                <h3>해결 방안 그리기</h3><p>탐구한 내용을 바탕으로<br>나만의 아이디어를 만들어요.</p>
+                <span class="step-tag">생각을 세상에 잇기</span>
+              </article>
+            </div>
+            <p class="feature-note">차시별 활동은 추후 제공될 예정이에요.</p>
+          </section>
+
+          <div class="bottom-grid">
+            <section class="idea-panel panel" id="record" aria-labelledby="idea-title">
+              <div class="panel-heading"><div><p class="eyebrow">A LITTLE INSPIRATION</p><h2 id="idea-title">어떤 것부터 탐구해 볼까요?</h2></div><span class="heading-star">✳</span></div>
+              <p class="panel-description">일상 속 작은 궁금증도 멋진 탐구의 시작이 될 수 있어요.</p>
+              <div class="topic-list" aria-label="탐구 주제 예시">
+                <div class="topic"><span class="topic-icon topic-green">🌿</span><div><strong>환경과 우리</strong><p>우리 동네의 쓰레기는 어디로 갈까?</p></div><span class="topic-arrow">↗</span></div>
+                <div class="topic"><span class="topic-icon topic-yellow">☀</span><div><strong>함께 사는 사회</strong><p>모두가 살기 좋은 동네는 어떤 모습일까?</p></div><span class="topic-arrow">↗</span></div>
+                <div class="topic"><span class="topic-icon topic-blue">▧</span><div><strong>디지털 세상</strong><p>기술은 우리의 일상을 어떻게 바꿀까?</p></div><span class="topic-arrow">↗</span></div>
+              </div>
+              <p class="panel-footnote">주제는 예시이며, 탐구 기록 기능은 준비 중이에요.</p>
+            </section>
+
+            <section class="coach-panel panel" id="coach" aria-labelledby="coach-title">
+              <div class="coach-heading">
+                <div class="coach-avatar">✳</div>
+                <div><p class="eyebrow">YOUR THINKING PARTNER</p><h2 id="coach-title">AI 탐구 코치</h2></div>
+                <span class="coach-spark">✦</span>
+              </div>
+              <p class="coach-intro">답을 대신 알려주기보다, 좋은 질문으로<br>여러분의 생각을 응원할게요.</p>
+              <div class="chat-messages" id="chat-messages" role="log" aria-label="대화 내용" aria-live="polite">
+                <div class="chat-message">
+                  <div class="chat-avatar" aria-hidden="true">✳</div>
+                  <div><p class="chat-name">탐구 코치</p><div class="chat-bubble">안녕하세요! 탐구하고 싶은 사회문제나 궁금한 점을 이야기해 주세요.</div></div>
+                </div>
+              </div>
+              <p class="chat-status" id="chat-status" role="status" aria-live="polite"></p>
+              <form class="chat-input" id="chat-form">
+                <label class="sr-only" for="chat-message">탐구 코치에게 보낼 메시지</label>
+                <textarea id="chat-message" name="message" rows="2" maxlength="2000" placeholder="궁금한 점을 이야기해 보세요" required></textarea>
+                <button type="submit" aria-label="메시지 보내기"><svg class="icon"><use href="#icon-send"/></svg></button>
+              </form>
+              <p class="coach-footnote"><span>✦</span> 대화는 이 탭에서만 유지되며 새로고침하면 사라져요. 이름 등 개인정보는 입력하지 마세요.</p>
+              <noscript><p class="chat-error">채팅을 사용하려면 자바스크립트를 켜 주세요.</p></noscript>
+            </section>
+          </div>
+          <footer class="footer"><span>물음표 <b>·</b> AI 탐구 코치</span><span>질문하고, 발견하고, 함께 성장해요.</span></footer>
+        </div>
+      </main>
+    </div>
+    <script src="chat.js" defer></script>
+  </body>
+</html>
