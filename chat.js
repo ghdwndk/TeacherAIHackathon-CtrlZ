@@ -67,6 +67,10 @@
     return typeof value === 'string' && value.length <= max && (!required || value.trim().length > 0);
   }
 
+  function normalizePerspective(value) {
+    return value === '탐구 코치' || value === 'AI 탐구 코치' ? 'AI 코치' : value;
+  }
+
   function conversationMessage(item) {
     return { role: item.role, content: item.content,
       ...(item.role === 'assistant' && item.perspective ? { perspective: item.perspective } : {}),
@@ -143,7 +147,7 @@
               !isText(hint.reply, true, 8000)) throw new Error('invalid');
           return { level: hint.level, ...(hint.thought ? { thought: hint.thought } : {}), reply: hint.reply };
         });
-        return { role, content: item.content, ...(item.perspective ? { perspective: item.perspective } : {}), hints };
+        return { role, content: item.content, ...(item.perspective ? { perspective: normalizePerspective(item.perspective) } : {}), hints };
       });
     }
     const history = parseHistory(value.history);
@@ -225,12 +229,12 @@
     const content = document.createElement('div');
     const name = document.createElement('p');
     name.className = 'chat-name';
-    name.textContent = role === 'user' ? '나' : '탐구 코치';
+    name.textContent = role === 'user' ? '나' : 'AI 코치';
     const bubble = document.createElement('div');
     bubble.className = 'chat-bubble';
     bubble.textContent = text;
     content.append(name);
-    if (role === 'assistant' && perspective && perspective !== '탐구 코치') {
+    if (role === 'assistant' && perspective && perspective !== 'AI 코치') {
       const label = document.createElement('p');
       label.className = 'perspective-label';
       label.textContent = `가상의 관점: ${perspective}`;
@@ -765,7 +769,7 @@
     loading = true;
     render();
     status.classList.remove('error');
-    status.textContent = '탐구 코치가 답변을 생각하고 있어요…';
+    status.textContent = 'AI 코치가 답변을 생각하고 있어요…';
     const pending = addMessage('user', text);
     const nextMessage = { role: 'user', content: text };
     const history = state.history;
@@ -788,7 +792,7 @@
       const updated = { ...state, exploration: savedExploration,
         rounds: !state.exploration && savedExploration ? initialRounds(savedExploration) : state.rounds,
         history: [...history, nextMessage,
-          { role: 'assistant', content: data.reply, ...(data.perspective ? { perspective: data.perspective } : {}), hints: [] }],
+          { role: 'assistant', content: data.reply, ...(data.perspective ? { perspective: normalizePerspective(data.perspective) } : {}), hints: [] }],
         work: { ...state.work, chat: '', ...(savedExploration ? { revision: null } : {}) } };
       if (!saveState(updated)) state = updated;
       if (savedExploration) revision.value = savedExploration.currentSolution;
@@ -842,7 +846,7 @@
     loading = true;
     render();
     status.classList.remove('error');
-    status.textContent = '탐구 코치가 힌트를 생각하고 있어요…';
+    status.textContent = 'AI 코치가 힌트를 생각하고 있어요…';
     try {
       const data = await requestApi(body);
       if (!isText(data.reply, true, 8000) || privacy.contains(data.reply)) throw new Error('안전한 힌트를 가져오지 못했어요. 선생님께 알려 주세요.');
