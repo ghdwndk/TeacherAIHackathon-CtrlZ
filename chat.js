@@ -20,8 +20,14 @@
   const reportStatus = document.querySelector('#report-status');
   const privacy = window.ExplorationPrivacy;
   const privacyMessage = '전화번호, 이메일 또는 주민등록번호로 보이는 내용이 있어요. 지운 뒤 다시 시도해 주세요. 실명과 학교명도 입력하지 마세요.';
-  let state = { version: 1, draft: {}, exploration: null, history: [] };
+  let state = { version: 1, draft: {}, exploration: null, history: [], rounds: [], archive: [] };
   let loading = false;
+  let selectedRound = -1;
+  let selectedTopic = -1;
+  const MAX_ARCHIVE = 20;
+  const CHANGE_OPTIONS = ['대상', '방법', '범위', '시기', '역할', '기타'];
+  const reasonInput = document.querySelector('#change-reason');
+  const learningInput = document.querySelector('#new-learning');
 
   function showRecordStatus(text, error = false) {
     recordStatus.textContent = text;
@@ -47,6 +53,49 @@
     return typeof value === 'string' && value.length <= max && (!required || value.trim().length > 0);
   }
 
+  function readRounds(value, exploration) {
+    if (!exploration) return [];
+    let rounds = [];
+    if (value !== undefined) {
+      if (!Array.isArray(value) || !value.length || value.length > 50) throw new Error('invalid');
+      rounds = value.map((item) => {
+        if (!item || !isText(item.solution, true) || !Number.isFinite(item.savedAt)) throw new Error('invalid');
+        const changes = item.changes ?? [];
+        if (!Array.isArray(changes) || changes.length > CHANGE_OPTIONS.length ||
+            !changes.every((c) => CHANGE_OPTIONS.includes(c)) || !isText(item.reason ?? '', false, 1000) ||
+            !isText(item.learned ?? '', false, 1000)) throw new Error('invalid');
+        return { solution: item.solution, savedAt: item.savedAt, changes, reason: item.reason ?? '', learned: item.learned ?? '' };
+      });
+    } else {
+      rounds = [{ solution: exploration.initialSolution, savedAt: Date.now() }];
+      if (exploration.currentSolution !== exploration.initialSolution) {
+        rounds.push({ solution: exploration.currentSolution, savedAt: Date.now() });
+      }
+    }
+    return rounds;
+  }
+
+  function readExploration(value) {
+    if (!value || typeof value !== 'object') throw new Error('invalid');
+    const exploration = {};
+    for (const field of [...fields, 'currentSolution']) {
+      if (!isText(value[field], true)) throw new Error('invalid');
+      exploration[field] = value[field];
+    }
+    return exploration;
+  }
+
+  function readArchive(value) {
+    if (value === undefined) return [];
+    if (!Array.isArray(value) || value.length > MAX_ARCHIVE) throw new Error('invalid');
+    return value.map((item) => {
+      const exploration = readExploration(item && item.exploration);
+      const rounds = readRounds(item.rounds, exploration);
+      if (rounds[rounds.length - 1].solution !== exploration.currentSolution) throw new Error('invalid');
+      return { exploration, rounds };
+    });
+  }
+
   function readState(value, requireExploration = false) {
     if (!value || value.version !== 1 || !value.draft || typeof value.draft !== 'object' ||
         !Array.isArray(value.history) || value.history.length % 2 !== 0) throw new Error('invalid');
@@ -56,22 +105,15 @@
       if (!isText(text)) throw new Error('invalid');
       draft[field] = text;
     }
-    let exploration = null;
-    if (value.exploration !== null) {
-      if (!value.exploration || typeof value.exploration !== 'object') throw new Error('invalid');
-      exploration = {};
-      for (const field of [...fields, 'currentSolution']) {
-        if (!isText(value.exploration[field], true)) throw new Error('invalid');
-        exploration[field] = value.exploration[field];
-      }
-    }
+    const exploration = value.exploration !== null ? readExploration(value.exploration) : null;
     if ((!exploration && value.history.length) || (requireExploration && !exploration)) throw new Error('invalid');
     const history = value.history.map((item, index) => {
       const role = index % 2 === 0 ? 'user' : 'assistant';
       if (!item || item.role !== role || !isText(item.content, true, role === 'user' ? 2000 : 8000)) throw new Error('invalid');
       return { role, content: item.content };
     });
-    const restored = { version: 1, draft, exploration, history };
+    const restored = { version: 1, draft, exploration, history, rounds: readRounds(value.rounds, exploration), archive: readArchive(value.archive) };
+    if (exploration && restored.rounds[restored.rounds.length - 1].solution !== exploration.currentSolution) throw new Error('invalid');
     if (privacy.containsIn(restored)) throw new Error('privacy');
     return restored;
   }
@@ -112,6 +154,75 @@
     return row;
   }
 
+  function renderJournal() {
+    const journal = document.querySelector('#journal');
+    const tabs = document.querySelector('#round-tabs');
+    const topics = [...state.archive, ...(state.exploration ? [{ exploration: state.exploration, rounds: state.rounds }] : [])];
+    journal.hidden = !topics.length;
+    document.querySelector('#journal-empty').hidden = Boolean(topics.length);
+    const topicList = document.querySelector('#topic-list');
+    topicList.replaceChildren();
+    tabs.replaceChildren();
+    if (!topics.length) return;
+    if (selectedTopic < 0 || selectedTopic >= topics.length) selectedTopic = topics.length - 1;
+    topics.forEach((topic, index) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'topic-chip';
+      chip.setAttribute('aria-pressed', String(index === selectedTopic));
+      chip.textContent = topic.exploration.problem;
+      chip.addEventListener('click', () => {
+        selectedTopic = index;
+        selectedRound = -1;
+        renderJournal();
+      });
+      topicList.append(chip);
+    });
+    const rounds = topics[selectedTopic].rounds;
+    if (selectedRound < 0 || selectedRound >= rounds.length) selectedRound = rounds.length - 1;
+    rounds.forEach((round, index) => {
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.className = 'round-tab';
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-selected', String(index === selectedRound));
+      const number = document.createElement('span');
+      number.className = 'round-number';
+      number.textContent = `${index + 1}회차`;
+      const preview = document.createElement('span');
+      preview.className = 'round-preview';
+      preview.textContent = round.solution;
+      const date = document.createElement('span');
+      date.className = 'round-date';
+      date.textContent = new Date(round.savedAt).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' });
+      tab.append(number, preview, date);
+      tab.addEventListener('click', () => {
+        selectedRound = index;
+        renderJournal();
+      });
+      tabs.append(tab);
+    });
+    const round = rounds[selectedRound];
+    document.querySelector('#round-title').textContent =
+      `${selectedRound + 1}회차 해결방안 · ${new Date(round.savedAt).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })}`;
+    document.querySelector('#round-text').textContent = round.solution;
+    const details = document.querySelector('#round-details');
+    details.replaceChildren();
+    const entries = [
+      ['바뀐 부분', (round.changes || []).join(', ')],
+      ['바뀐 이유', round.reason],
+      ['새롭게 알게 된 사실', round.learned],
+    ];
+    for (const [label, value] of entries) {
+      if (!value) continue;
+      const dt = document.createElement('dt');
+      const dd = document.createElement('dd');
+      dt.textContent = label;
+      dd.textContent = value;
+      details.append(dt, dd);
+    }
+  }
+
   function render() {
     const started = Boolean(state.exploration);
     for (const field of fields) {
@@ -134,6 +245,7 @@
       revision.value = state.exploration.currentSolution;
     }
     messages.replaceChildren();
+    renderJournal();
     if (!state.history.length) {
       addMessage('assistant', started
         ? '탐구 기록을 읽을 준비가 되었어요. 해결방안에 대해 이야기해 주세요.'
@@ -159,6 +271,33 @@
     }
   }
   render();
+
+  const homeView = document.querySelector('#home-view');
+  const journalView = document.querySelector('#journal-view');
+  const navLinks = [...document.querySelectorAll('.nav-link')];
+
+  function applyRoute() {
+    const hash = location.hash;
+    const isJournal = hash === '#journal';
+    homeView.hidden = isJournal;
+    journalView.hidden = !isJournal;
+    const current = isJournal ? '#journal' : (hash === '#coach' ? '#coach' : '#home');
+    for (const link of navLinks) {
+      const active = link.getAttribute('href') === current;
+      link.classList.toggle('active', active);
+      if (active) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
+    if (isJournal) {
+      selectedRound = -1;
+      renderJournal();
+      window.scrollTo(0, 0);
+    } else if (hash) {
+      document.getElementById(hash.slice(1))?.scrollIntoView();
+    }
+  }
+  window.addEventListener('hashchange', applyRoute);
+  applyRoute();
 
   explorationForm.addEventListener('input', () => {
     if (state.exploration) return;
@@ -191,8 +330,9 @@
       return;
     }
     const exploration = { ...draft, currentSolution: draft.initialSolution };
-    if (!saveState({ ...state, draft, exploration, history: [] })) return;
-    showRecordStatus('처음 해결방안을 저장했어요. 이제 AI와 토론해 보세요.');
+    if (!saveState({ ...state, draft, exploration, history: [], rounds: [{ solution: draft.initialSolution, savedAt: Date.now() }] })) return;
+    selectedRound = -1;
+    showRecordStatus('처음 해결방안을 1회차로 저장했어요. 이제 AI와 토론해 보세요.');
     render();
     sendMessage('내 탐구 기록과 해결방안을 바탕으로 토론을 시작해 주세요.');
   });
@@ -204,8 +344,24 @@
       if (!currentSolution) showRecordStatus('지금의 해결방안을 입력해 주세요.', true);
       return;
     }
-    if (!saveState({ ...state, exploration: { ...state.exploration, currentSolution } })) return;
-    showRecordStatus('지금의 해결방안을 저장했어요. 다음 대화부터 반영돼요.');
+    if (currentSolution === state.exploration.currentSolution) {
+      showRecordStatus('이전 회차와 같은 내용이에요. 달라진 생각을 적어 주세요.', true);
+      return;
+    }
+    const reason = reasonInput.value.trim();
+    const learned = learningInput.value.trim();
+    if (privacy.containsIn([reason, learned])) {
+      showRecordStatus(privacyMessage, true);
+      return;
+    }
+    const changes = [...revisionForm.querySelectorAll('input[name="changes"]:checked')].map((box) => box.value);
+    const rounds = [...state.rounds, { solution: currentSolution, savedAt: Date.now(), changes, reason, learned }];
+    if (!saveState({ ...state, exploration: { ...state.exploration, currentSolution }, rounds })) return;
+    reasonInput.value = '';
+    learningInput.value = '';
+    revisionForm.querySelectorAll('input[name="changes"]').forEach((box) => { box.checked = false; });
+    selectedRound = -1;
+    showRecordStatus(`${rounds.length}회차로 저장했어요. 다음 대화부터 반영돼요.`);
     render();
   });
 
@@ -263,13 +419,33 @@
   });
 
   resetButton.addEventListener('click', () => {
-    if (loading || !window.confirm('이 탭의 탐구 기록과 대화를 지우고 새로 시작할까요? 필요한 기록은 먼저 파일로 저장해 주세요.')) return;
-    if (!saveState({ version: 1, draft: {}, exploration: null, history: [] })) return;
+    if (loading) return;
+    const hasWork = state.exploration || fields.some((field) => explorationForm.elements[field].value);
+    if (hasWork && !window.confirm('지금 탐구를 탐구일지에 보관하고 새 탐구를 시작할까요?')) return;
+    const archive = state.exploration
+      ? [...state.archive, { exploration: state.exploration, rounds: state.rounds }].slice(-MAX_ARCHIVE)
+      : state.archive;
+    if (!saveState({ version: 1, draft: {}, exploration: null, history: [], rounds: [], archive })) return;
+    selectedRound = -1;
+    selectedTopic = -1;
     status.textContent = '';
     status.classList.remove('error');
-    showRecordStatus('새 탐구를 시작해요.');
+    showRecordStatus('이전 탐구는 탐구일지에 보관했어요. 새 탐구를 시작해요.');
     input.value = '';
     render();
+  });
+
+  document.querySelector('#clear-all').addEventListener('click', () => {
+    if (loading || !window.confirm('모든 탐구일지와 대화를 완전히 지울까요? 되돌릴 수 없어요. 필요한 기록은 먼저 파일로 저장해 주세요.')) return;
+    if (!saveState({ version: 1, draft: {}, exploration: null, history: [], rounds: [], archive: [] })) return;
+    selectedRound = -1;
+    selectedTopic = -1;
+    status.textContent = '';
+    status.classList.remove('error');
+    input.value = '';
+    showRecordStatus('모든 기록을 지웠어요.');
+    render();
+    renderJournal();
   });
 
   async function sendMessage(text) {
