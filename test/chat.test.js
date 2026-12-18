@@ -486,12 +486,66 @@ test('hint requests include the student thought and previous stages and use the 
     const hint = { level, previousHints: [...previousHints] };
     const response = await request({ exploration, messages, hint });
     assert.deepEqual(response.body, { reply: stages[level - 1] });
-    assert.match(generationPayload.systemInstruction.parts[0].text, /1단계.*개방형 질문.*2단계.*범위.*3단계.*자료/s);
+    assert.match(generationPayload.systemInstruction.parts[0].text, /1단계.*개념이나 관점.*2단계.*범위.*3단계.*자료/s);
     assert.match(JSON.stringify(generationPayload.contents), /이용하는 사람이 누구인지 생각했어요/);
     const reviewed = JSON.parse(reviewPayload.contents[0].parts[0].text);
     assert.deepEqual(reviewed.hint, hint);
     previousHints.push({ thought: '나의 생각', reply: response.body.reply });
   }
+});
+
+test('default coaching allows explanations and new hints use teacher-style guidance through review and regeneration', async (t) => {
+  setEnvironment(t, { GEMINI: 'test-key', GEMINI_MODEL: 'test-model' });
+  const payloads = [];
+  let hintGenerations = 0;
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    const payload = JSON.parse(options.body);
+    payloads.push(payload);
+    if (isReview(payload)) {
+      const { reply } = JSON.parse(payload.contents[0].parts[0].text);
+      return result(JSON.stringify({ safe: !reply.includes('?') }));
+    }
+    if (payload.systemInstruction.parts[0].text.includes('이번 요청은 마지막 코치 답변에 대한 단계별 힌트')) {
+      hintGenerations++;
+      return generated(hintGenerations === 1
+        ? '어떤 자료를 살펴볼까요?'
+        : '통계자료를 살필 때는 누가 조사했고 조사 대상이 누구인지 확인하면 자료의 범위를 이해하는 데 도움이 돼요.');
+    }
+    return generated('자료의 범위를 살펴보려는 생각이군요. 조사 대상은 그 자료가 누구에 관한 것인지 알려줘요.', '탐구 코치');
+  });
+  const messages = [{ role: 'user', content: '통계자료가 어려워요.' }];
+  const conversation = await request({ exploration, messages });
+  assert.match(conversation.body.reply, /조사 대상/);
+  assert.doesNotMatch(conversation.body.reply, /\?/);
+  assert.match(payloads[0].systemInstruction.parts[0].text, /질문은 필요할 때 사용하고 매번 질문으로 끝내지 않아도/);
+  assert.match(payloads[0].systemInstruction.parts[0].text, /학생의 말에 공감하고 내용을 중립적으로 받아들인 뒤/);
+
+  const hintMessages = [...messages, { role: 'assistant', content: conversation.body.reply, perspective: '탐구 코치' }];
+  const hint = { level: 1, perspective: '탐구 코치', previousHints: [] };
+  const response = await request({ exploration, messages: hintMessages, hint });
+  assert.match(response.body.reply, /누가 조사했고/);
+  assert.doesNotMatch(response.body.reply, /\?/);
+  assert.equal(hintGenerations, 2);
+  for (const payload of payloads.slice(2)) {
+    assert.match(payload.systemInstruction.parts[0].text, /새 힌트는 모르는 학생을 돕는 선생님처럼 질문이 아닌 설명문/);
+  }
+  assert.match(payloads[4].contents.at(-1).parts.at(-1).text, /새로운 힌트를 작성하세요/);
+  assert.match(payloads[5].systemInstruction.parts[0].text, /새 힌트에 적용되는 교사 규칙/);
+});
+
+test('reviewing a saved question-style hint preserves legacy records', async (t) => {
+  setEnvironment(t, { GEMINI: 'test-key', GEMINI_MODEL: 'test-model' });
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    const payload = JSON.parse(options.body);
+    assert.equal(isReview(payload), true);
+    assert.match(payload.systemInstruction.parts[0].text, /과거 힌트의 질문형 표현만으로는 안전하지 않다고/);
+    return result('{"safe":true}');
+  });
+  const messages = [{ role: 'user', content: '시작' }, { role: 'assistant', content: '생각을 나눠 볼까요?' },
+    { role: 'user', content: '자료를 살펴봤어요' }];
+  const res = await request({ exploration, messages, hint: { level: 1, previousHints: [] },
+    reviewCandidate: { reply: '어떤 자료를 살펴볼까요?' } });
+  assert.deepEqual(res.body, { safe: true });
 });
 
 test('a first hint uses the existing conversation without inventing a student thought', async (t) => {
