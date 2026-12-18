@@ -158,14 +158,9 @@
                 <summary>이전 미전송 작성 내용 보기</summary>
                 <div id="legacy-drafts-list"></div>
               </details>
-              <section class="hint-panel" id="hint-panel" aria-labelledby="hint-title" hidden>
-                <h3 id="hint-title">생각을 이어가는 힌트</h3>
-                <p id="hint-description">힌트는 필요할 때만 사용해요.</p>
-                <form id="hint-form">
-                  <button type="submit" class="secondary-button" id="hint-button">1단계 힌트 요청</button>
-                </form>
-                <p id="hint-help" hidden>새 질문이 나오면 힌트를 다시 요청할 수 있어요.</p>
-              </section>
+              <form class="hint-panel" id="hint-form" hidden>
+                <button type="submit" class="secondary-button" id="hint-button">1단계 힌트 요청</button>
+              </form>
               <form class="chat-input" id="chat-form">
                 <label class="sr-only" for="chat-message">탐구 코치에게 보낼 메시지</label>
                 <textarea id="chat-message" name="message" rows="2" maxlength="2000" placeholder="탐구 기록을 먼저 작성해 주세요" required disabled></textarea>

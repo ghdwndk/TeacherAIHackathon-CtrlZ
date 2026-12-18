@@ -22,11 +22,8 @@
   const legacyDrafts = document.querySelector('#legacy-drafts');
   const legacyDraftsList = document.querySelector('#legacy-drafts-list');
   const button = form.querySelector('button');
-  const hintPanel = document.querySelector('#hint-panel');
-  const hintDescription = document.querySelector('#hint-description');
   const hintForm = document.querySelector('#hint-form');
   const hintButton = document.querySelector('#hint-button');
-  const hintHelp = document.querySelector('#hint-help');
   const reportDialog = document.querySelector('#report-dialog');
   const reportText = document.querySelector('#report-text');
   const reportStatus = document.querySelector('#report-status');
@@ -380,11 +377,8 @@
     }));
     const last = history[history.length - 1];
     const hintCount = last && last.role === 'assistant' ? (last.hints || []).length : 0;
-    hintPanel.hidden = !last || last.role !== 'assistant';
-    hintForm.hidden = hintCount >= 1;
-    hintHelp.hidden = hintCount < 1;
+    hintForm.hidden = !last || last.role !== 'assistant' || hintCount >= 1;
     hintButton.disabled = loading || !ready;
-    hintDescription.textContent = hintCount < 1 ? '힌트는 필요할 때만 사용해요.' : '힌트를 확인하고 내 생각을 이어가 보세요.';
     input.placeholder = ready ? '내 생각이나 궁금한 점을 이야기해 보세요' : '탐구 기록을 한 항목 이상 먼저 적어 주세요';
     initialText.textContent = currentSolution || '아직 첫 해결방안을 작성하지 않았어요.';
     messages.replaceChildren();
