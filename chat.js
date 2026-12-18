@@ -36,13 +36,19 @@
   const privacyMessage = '전화번호, 이메일 또는 주민등록번호로 보이는 내용이 있어요. 지운 뒤 다시 시도해 주세요. 실명과 학교명도 입력하지 마세요.';
   const privacyDraftMessage = `${privacyMessage} 해당 입력란은 임시 저장하지 않았어요.`;
   function emptyState() {
-    return { version: 1, draft: {}, exploration: null, history: [],
+    return { version: 1, draft: {}, exploration: null, history: [], rounds: [], archive: [],
       lessonHistories: { 2: [], 3: [], 4: [] },
       work: { revision: null, chat: '', hint: '', chats: { 2: '', 3: '', 4: '' } },
       reflection: { decision: '', reason: '', learned: '' } };
   }
   let state = emptyState();
   let loading = false;
+  let selectedRound = -1;
+  let selectedTopic = -1;
+  const MAX_ARCHIVE = 20;
+  const CHANGE_OPTIONS = ['대상', '방법', '범위', '시기', '역할', '기타'];
+  const reasonInput = document.querySelector('#change-reason');
+  const learningInput = document.querySelector('#new-learning');
 
   function showRecordStatus(text, error = false) {
     recordStatus.textContent = text;
@@ -73,6 +79,50 @@
       ...(item.role === 'assistant' && item.perspective ? { perspective: item.perspective } : {}),
       ...(item.role === 'assistant' && item.hints?.length
         ? { hints: item.hints.map(({ thought, reply }) => ({ thought, reply })) } : {}) };
+          }
+
+  function readRounds(value, exploration) {
+    if (!exploration) return [];
+    let rounds = [];
+    if (value !== undefined) {
+      if (!Array.isArray(value) || !value.length || value.length > 50) throw new Error('invalid');
+      rounds = value.map((item) => {
+        if (!item || !isText(item.solution, true) || !Number.isFinite(item.savedAt)) throw new Error('invalid');
+        const changes = item.changes ?? [];
+        if (!Array.isArray(changes) || changes.length > CHANGE_OPTIONS.length ||
+            !changes.every((c) => CHANGE_OPTIONS.includes(c)) || !isText(item.reason ?? '', false, 1000) ||
+            !isText(item.learned ?? '', false, 1000)) throw new Error('invalid');
+        return { solution: item.solution, savedAt: item.savedAt, changes, reason: item.reason ?? '', learned: item.learned ?? '' };
+      });
+    } else {
+      rounds = [{ solution: exploration.initialSolution, savedAt: Date.now() }];
+      if (exploration.currentSolution !== exploration.initialSolution) {
+        rounds.push({ solution: exploration.currentSolution, savedAt: Date.now() });
+      }
+    }
+    return rounds;
+  }
+
+  function readExploration(value) {
+    if (!value || typeof value !== 'object') throw new Error('invalid');
+    const exploration = {};
+    for (const field of [...storedFields, 'currentSolution']) {
+      const text = value[field] ?? (field === 'sdgs' || field === 'source' ? '' : undefined);
+      if (!isText(text, field === 'initialSolution' || field === 'currentSolution')) throw new Error('invalid');
+      exploration[field] = text;
+    }
+    return exploration;
+  }
+
+  function readArchive(value) {
+    if (value === undefined) return [];
+    if (!Array.isArray(value) || value.length > MAX_ARCHIVE) throw new Error('invalid');
+    return value.map((item) => {
+      const exploration = readExploration(item && item.exploration);
+      const rounds = readRounds(item.rounds, exploration);
+      if (rounds[rounds.length - 1].solution !== exploration.currentSolution) throw new Error('invalid');
+      return { exploration, rounds };
+    });
   }
 
   function readState(value, requireExploration = false) {
@@ -85,15 +135,7 @@
       draft[field] = text;
     }
     let exploration = null;
-    if (value.exploration !== null) {
-      if (!value.exploration || typeof value.exploration !== 'object') throw new Error('invalid');
-      exploration = {};
-      for (const field of [...storedFields, 'currentSolution']) {
-        const text = value.exploration[field] ?? (field === 'sdgs' || field === 'source' ? '' : undefined);
-        if (!isText(text, field === 'initialSolution' || field === 'currentSolution')) throw new Error('invalid');
-        exploration[field] = text;
-      }
-    }
+    if (value.exploration !== null) exploration = readExploration(value.exploration);
     function parseHistory(items) {
       if (!Array.isArray(items) || items.length % 2 !== 0) throw new Error('invalid');
       return items.map((item, index) => {
@@ -141,13 +183,24 @@
       reflection[key] = text;
     }
     if (!['', 'changed', 'maintained'].includes(reflection.decision)) throw new Error('invalid');
+    const rounds = readRounds(value.rounds, exploration);
+    if (exploration && rounds[rounds.length - 1].solution !== exploration.currentSolution) throw new Error('invalid');
     const restored = { version: 1, draft, exploration,
       history: [...lessonHistories[2], ...lessonHistories[3], ...lessonHistories[4], ...history],
-      lessonHistories: { 2: [], 3: [], 4: [] }, work, reflection };
+      lessonHistories: { 2: [], 3: [], 4: [] }, work, reflection, rounds, archive: readArchive(value.archive) };
     if (requireExploration && !exploration && !storedFields.some((field) => draft[field].trim()) &&
         !restored.history.length) throw new Error('invalid');
     if (privacy.containsIn(restored)) throw new Error('privacy');
     return restored;
+  }
+
+  function initialRounds(exploration) {
+    const now = Date.now();
+    const rounds = [{ solution: exploration.initialSolution, savedAt: now }];
+    if (exploration.currentSolution !== exploration.initialSolution) {
+      rounds.push({ solution: exploration.currentSolution, savedAt: now });
+    }
+    return rounds;
   }
 
   function explorationContext() {
@@ -224,6 +277,75 @@
     return row;
   }
 
+  function renderJournal() {
+    const journal = document.querySelector('#journal');
+    const tabs = document.querySelector('#round-tabs');
+    const topics = [...state.archive, ...(state.exploration ? [{ exploration: state.exploration, rounds: state.rounds }] : [])];
+    journal.hidden = !topics.length;
+    document.querySelector('#journal-empty').hidden = Boolean(topics.length);
+    const topicList = document.querySelector('#topic-list');
+    topicList.replaceChildren();
+    tabs.replaceChildren();
+    if (!topics.length) return;
+    if (selectedTopic < 0 || selectedTopic >= topics.length) selectedTopic = topics.length - 1;
+    topics.forEach((topic, index) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'topic-chip';
+      chip.setAttribute('aria-pressed', String(index === selectedTopic));
+      chip.textContent = topic.exploration.problem;
+      chip.addEventListener('click', () => {
+        selectedTopic = index;
+        selectedRound = -1;
+        renderJournal();
+      });
+      topicList.append(chip);
+    });
+    const rounds = topics[selectedTopic].rounds;
+    if (selectedRound < 0 || selectedRound >= rounds.length) selectedRound = rounds.length - 1;
+    rounds.forEach((round, index) => {
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.className = 'round-tab';
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-selected', String(index === selectedRound));
+      const number = document.createElement('span');
+      number.className = 'round-number';
+      number.textContent = `${index + 1}회차`;
+      const preview = document.createElement('span');
+      preview.className = 'round-preview';
+      preview.textContent = round.solution;
+      const date = document.createElement('span');
+      date.className = 'round-date';
+      date.textContent = new Date(round.savedAt).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' });
+      tab.append(number, preview, date);
+      tab.addEventListener('click', () => {
+        selectedRound = index;
+        renderJournal();
+      });
+      tabs.append(tab);
+    });
+    const round = rounds[selectedRound];
+    document.querySelector('#round-title').textContent =
+      `${selectedRound + 1}회차 해결방안 · ${new Date(round.savedAt).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })}`;
+    document.querySelector('#round-text').textContent = round.solution;
+    const details = document.querySelector('#round-details');
+    details.replaceChildren();
+    const entries = [
+      ['바뀐 부분', (round.changes || []).join(', ')],
+      ['바뀐 이유', round.reason],
+      ['새롭게 알게 된 사실', round.learned],
+    ];
+    for (const [label, value] of entries) {
+      if (!value) continue;
+      const dt = document.createElement('dt');
+      const dd = document.createElement('dd');
+      dt.textContent = label;
+      dd.textContent = value;
+      details.append(dt, dd);
+    }
+  }
+
   function render() {
     const started = Boolean(state.exploration);
     const ready = chatReady();
@@ -266,6 +388,7 @@
     input.placeholder = ready ? '내 생각이나 궁금한 점을 이야기해 보세요' : '탐구 기록을 한 항목 이상 먼저 적어 주세요';
     initialText.textContent = currentSolution || '아직 첫 해결방안을 작성하지 않았어요.';
     messages.replaceChildren();
+    renderJournal();
     if (!history.length) {
       addMessage('assistant', ready
         ? '내 생각을 먼저 적은 뒤 궁금한 점을 이야기해 주세요.'
@@ -301,6 +424,33 @@
   }
   hydrateInputs();
   render();
+
+  const homeView = document.querySelector('#home-view');
+  const journalView = document.querySelector('#journal-view');
+  const navLinks = [...document.querySelectorAll('.nav-link')];
+
+  function applyRoute() {
+    const hash = location.hash;
+    const isJournal = hash === '#journal';
+    homeView.hidden = isJournal;
+    journalView.hidden = !isJournal;
+    const current = isJournal ? '#journal' : (hash === '#coach' ? '#coach' : '#home');
+    for (const link of navLinks) {
+      const active = link.getAttribute('href') === current;
+      link.classList.toggle('active', active);
+      if (active) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
+    if (isJournal) {
+      selectedRound = -1;
+      renderJournal();
+      window.scrollTo(0, 0);
+    } else if (hash) {
+      document.getElementById(hash.slice(1))?.scrollIntoView();
+    }
+  }
+  window.addEventListener('hashchange', applyRoute);
+  applyRoute();
 
   function saveDraft(section, key, value, chatStatus = false) {
     const unsafe = privacy.contains(value);
@@ -358,7 +508,15 @@
   decisionReason.addEventListener('input', () => saveDraft('reflection', 'reason', decisionReason.value));
   reflection.addEventListener('input', () => saveDraft('reflection', 'learned', reflection.value));
 
-  explorationForm.addEventListener('submit', (event) => event.preventDefault());
+  explorationForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (state.exploration || loading) return;
+    if (!explorationForm.elements.initialSolution.value.trim()) {
+      showRecordStatus('나의 첫 해결방안을 적어 주세요.', true);
+      return;
+    }
+    sendMessage('내 탐구 기록과 해결방안을 바탕으로 토론을 시작해 주세요.');
+  });
 
   revisionForm.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -367,15 +525,31 @@
       if (!currentSolution) showRecordStatus('지금의 해결방안을 입력해 주세요.', true);
       return;
     }
-    if (privacy.contains(currentSolution)) {
+    const reason = reasonInput.value.trim();
+    const learned = learningInput.value.trim();
+    if (privacy.contains(currentSolution) || privacy.containsIn([reason, learned])) {
       showRecordStatus(privacyMessage, true);
       return;
     }
-    const updated = state.exploration
-      ? { ...state, exploration: { ...state.exploration, currentSolution }, work: { ...state.work, revision: null } }
-      : { ...state, work: { ...state.work, revision: currentSolution } };
-    if (!saveState(updated)) return;
-    showRecordStatus('지금의 해결방안을 저장했어요. 다음 대화부터 반영돼요.');
+    if (!state.exploration) {
+      if (!saveState({ ...state, work: { ...state.work, revision: currentSolution } })) return;
+      showRecordStatus('지금의 해결방안을 저장했어요. 첫 대화부터 반영돼요.');
+      render();
+      return;
+    }
+    if (currentSolution === state.exploration.currentSolution) {
+      showRecordStatus('이전 회차와 같은 내용이에요. 달라진 생각을 적어 주세요.', true);
+      return;
+    }
+    const changes = [...revisionForm.querySelectorAll('input[name="changes"]:checked')].map((box) => box.value);
+    const rounds = [...state.rounds, { solution: currentSolution, savedAt: Date.now(), changes, reason, learned }];
+    if (!saveState({ ...state, exploration: { ...state.exploration, currentSolution }, rounds,
+      work: { ...state.work, revision: null } })) return;
+    reasonInput.value = '';
+    learningInput.value = '';
+    revisionForm.querySelectorAll('input[name="changes"]').forEach((box) => { box.checked = false; });
+    selectedRound = -1;
+    showRecordStatus(`${rounds.length}회차로 저장했어요. 다음 대화부터 반영돼요.`);
     render();
   });
 
@@ -573,11 +747,30 @@
   });
 
   resetButton.addEventListener('click', () => {
-    if (loading || !window.confirm('이 탭의 탐구 기록과 대화를 지우고 새로 시작할까요? 필요한 기록은 먼저 파일로 저장해 주세요.')) return;
-    if (!saveState(emptyState())) return;
+    if (loading) return;
+    const hasWork = hasSavedContent() || fields.some((field) => explorationForm.elements[field].value);
+    if (hasWork && !window.confirm('지금 탐구를 탐구일지에 보관하고 새 탐구를 시작할까요? 필요한 기록은 먼저 파일로 저장해 주세요.')) return;
+    const archive = state.exploration
+      ? [...state.archive, { exploration: state.exploration, rounds: state.rounds }].slice(-MAX_ARCHIVE)
+      : state.archive;
+    if (!saveState({ ...emptyState(), archive })) return;
+    selectedRound = -1;
+    selectedTopic = -1;
     status.textContent = '';
     status.classList.remove('error');
-    showRecordStatus('새 탐구를 시작해요.');
+    showRecordStatus('이전 탐구는 탐구일지에 보관했어요. 새 탐구를 시작해요.');
+    hydrateInputs();
+    render();
+  });
+
+  document.querySelector('#clear-all').addEventListener('click', () => {
+    if (loading || !window.confirm('모든 탐구일지와 대화를 완전히 지울까요? 되돌릴 수 없어요. 필요한 기록은 먼저 파일로 저장해 주세요.')) return;
+    if (!saveState(emptyState())) return;
+    selectedRound = -1;
+    selectedTopic = -1;
+    status.textContent = '';
+    status.classList.remove('error');
+    showRecordStatus('모든 기록을 지웠어요.');
     hydrateInputs();
     render();
   });
@@ -619,6 +812,7 @@
           currentSolution: exploration.currentSolution?.trim() || state.draft.initialSolution }
         : state.exploration;
       const updated = { ...state, exploration: savedExploration,
+        rounds: !state.exploration && savedExploration ? initialRounds(savedExploration) : state.rounds,
         history: [...history, nextMessage,
           { role: 'assistant', content: data.reply, ...(data.perspective ? { perspective: data.perspective } : {}), hints: [] }],
         work: { ...state.work, chat: '', hint: '', ...(savedExploration ? { revision: null } : {}) } };

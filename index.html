@@ -23,66 +23,60 @@
     </svg>
 
     <div class="app-shell">
-      <aside class="sidebar" aria-label="주 메뉴">
+      <header class="site-header">
         <a class="brand" href="#home" aria-label="물음표 홈">
           <span class="brand-mark">?</span>
           <span class="brand-copy"><strong>물음표</strong><small>AI 탐구 코치</small></span>
         </a>
-
-        <div class="sidebar-label">나의 탐구 공간</div>
-        <nav class="navigation" aria-label="탐구 메뉴">
-          <a class="nav-link active" href="#home" aria-current="page"><svg class="icon"><use href="#icon-grid"/></svg><span>탐구 홈</span></a>
-          <a class="nav-link" href="#record"><svg class="icon"><use href="#icon-note"/></svg><span>탐구 기록</span></a>
-          <a class="nav-link" href="#coach"><svg class="icon"><use href="#icon-chat"/></svg><span>AI 탐구 코치</span></a>
-        </nav>
-
-        <div class="sidebar-bottom">
-          <div class="sidebar-message">
-            <span class="sidebar-message-icon">✳</span>
-            <strong>좋은 질문이<br>변화의 시작이에요.</strong>
-            <p>나만의 시선으로 세상을<br>천천히 들여다보세요.</p>
-          </div>
-          <p class="sidebar-footer">사회와 정보를 잇는 탐구 시간<br><span>생각의 힘을 키우는 작은 질문</span></p>
+        <div class="header-space">
+          <span class="header-label">나의 탐구 공간</span>
+          <nav class="navigation" aria-label="탐구 메뉴">
+            <a class="nav-link active" href="#home" aria-current="page"><svg class="icon"><use href="#icon-grid"/></svg><span>탐구 홈</span></a>
+            <a class="nav-link" href="#journal"><svg class="icon"><use href="#icon-note"/></svg><span>탐구일지</span></a>
+          </nav>
         </div>
-      </aside>
+        <span class="preview-badge"><span></span> 미리보기</span>
+      </header>
 
       <main class="main-content" id="home">
-        <header class="topbar">
-          <div class="breadcrumb"><span>나의 탐구 공간</span><span class="breadcrumb-divider">/</span><strong>탐구 홈</strong></div>
-          <span class="preview-badge"><span></span> 미리보기</span>
-        </header>
-
         <div class="content">
-          <div class="page-heading">
-            <div>
-              <p class="eyebrow">MY EXPLORATION</p>
-              <h1>안녕, 탐구자! <span class="wave" aria-hidden="true">✳</span></h1>
-              <p>오늘은 어떤 질문으로 세상을 바라볼까요?</p>
-            </div>
-            <div class="heading-note"><span>✦</span> 정답보다 중요한 건, 스스로 생각하는 힘</div>
-          </div>
-
+          <div id="home-view">
           <section class="hero" aria-labelledby="hero-title">
             <div class="hero-content">
-              <span class="hero-label"><span>✳</span> 생각의 시작, 물음표</span>
-              <h2 id="hero-title">작은 질문 하나가<br><em>세상을 바꾸는 시작.</em></h2>
-              <p>궁금한 사회문제를 발견하고, 자료를 살펴보고,<br class="desktop-break"> 나만의 생각으로 더 나은 내일을 그려봐요.</p>
-              <a class="hero-button" href="#record">탐구 기록 시작하기 <svg class="icon"><use href="#icon-arrow"/></svg></a>
+              <h1 id="hero-title">안녕, 탐구자! <em>작은 질문이 세상을 바꿔요.</em></h1>
+              <p>궁금한 사회문제를 찾고, 나만의 생각으로 더 나은 내일을 그려봐요.</p>
             </div>
             <div class="hero-art" aria-hidden="true">
-              <span class="art-spark art-spark-one">✳</span><span class="art-spark art-spark-two">✦</span>
-              <div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div>
-              <div class="art-circle"><span>?</span></div>
-              <div class="art-note"><span>✦</span><i></i><i></i></div>
-              <span class="art-dot dot-one"></span><span class="art-dot dot-two"></span>
+              <svg viewBox="0 0 330 255" width="330" height="255">
+                <g fill="none" stroke="#7a5a3a" stroke-linecap="round">
+                  <path d="M325 250 C270 230 230 190 200 140 C180 105 150 80 105 62" stroke-width="7"/>
+                  <path d="M240 200 C262 170 285 160 315 158" stroke-width="4"/>
+                  <path d="M205 146 C225 115 245 100 270 92" stroke-width="4"/>
+                  <path d="M170 98 C175 70 190 50 210 38" stroke-width="3"/>
+                </g>
+                <g fill="#8fc46a">
+                  <ellipse cx="300" cy="146" rx="20" ry="9" transform="rotate(-20 300 146)"/>
+                  <ellipse cx="262" cy="196" rx="20" ry="9" transform="rotate(35 262 196)" fill="#5f9f4a"/>
+                  <ellipse cx="262" cy="86" rx="19" ry="9" transform="rotate(-35 262 86)"/>
+                  <ellipse cx="226" cy="124" rx="18" ry="8" transform="rotate(30 226 124)" fill="#5f9f4a"/>
+                  <ellipse cx="210" cy="34" rx="17" ry="8" transform="rotate(-50 210 34)"/>
+                  <ellipse cx="180" cy="70" rx="17" ry="8" transform="rotate(25 180 70)" fill="#5f9f4a"/>
+                  <ellipse cx="140" cy="62" rx="19" ry="9" transform="rotate(-15 140 62)"/>
+                  <ellipse cx="190" cy="124" rx="18" ry="8" transform="rotate(-60 190 124)" fill="#5f9f4a"/>
+                </g>
+                <circle cx="72" cy="58" r="40" fill="#f3efc9"/>
+                <text x="72" y="78" text-anchor="middle" font-family="Georgia, serif" font-size="58" font-weight="bold" fill="#3f7d3a">?</text>
+                <circle cx="22" cy="112" r="6" fill="#f3d98a"/><circle cx="40" cy="140" r="4" fill="#f3d98a"/>
+              </svg>
             </div>
           </section>
 
           <div class="bottom-grid">
             <section class="idea-panel panel" id="record" aria-labelledby="idea-title">
-              <div class="panel-heading"><div><p class="eyebrow">MY EXPLORATION</p><h2 id="idea-title">나의 탐구 기록</h2></div><span class="heading-star">✳</span></div>
-              <p class="panel-description">탐구 내용을 자유롭게 적어 보세요. 한 항목이라도 적으면 AI와 대화할 수 있어요.</p>
-              <p class="record-notice">작성 중인 내용은 개인정보 검사 후 이 탭에 임시 저장돼요. 탭을 닫기 전 기록 파일을 저장하세요. 전화번호, 이메일, 주민등록번호는 차단하며 실명과 학교명도 입력하지 마세요. 자동 검사는 모든 개인정보를 찾지는 못해요.</p>
+              <div class="panel-heading"><div><h2 id="idea-title">나의 탐구일지</h2></div><span class="heading-star">🌿</span></div>
+              <p class="panel-description">토론 전에 내 생각을 정리해요. 한 항목이라도 적으면 AI와 대화할 수 있어요.</p>
+              <div class="panel-scroll">
+              <p class="record-notice">내용은 이 탭에만 임시 저장돼요. 닫기 전에 파일로 저장하세요. 전화번호·이메일·주민등록번호는 차단하며 실명, 학교명은 쓰지 마세요. 자동 검사는 모든 개인정보를 찾지는 못해요.</p>
               <p class="record-hint">기록 파일을 불러올 때는 이전 AI 답변의 안전 검토를 위해 해당 내용이 Google에 전송될 수 있어요.</p>
               <p id="record-status" class="record-status" role="status" aria-live="polite"></p>
               <form id="exploration-form" class="exploration-form">
@@ -92,21 +86,36 @@
                 <textarea id="statistics" name="statistics" maxlength="2000" rows="2" placeholder="필요한 자료에 대한 내 생각이나 찾은 자료를 적어 주세요"></textarea>
                 <label for="figures">주요 통계 수치</label>
                 <textarea id="figures" name="figures" maxlength="2000" rows="2" placeholder="살펴본 수치와 단위를 적어 주세요"></textarea>
-                <label for="analysis">통계 분석 결과와 내 해석</label>
+                <label for="analysis">통계 분석 결과</label>
                 <textarea id="analysis" name="analysis" maxlength="2000" rows="2" placeholder="자료를 보고 알게 된 점은 무엇인가요?"></textarea>
-                <label for="initialSolution">해결방안</label>
+                <label for="initialSolution">나의 첫 해결방안</label>
                 <textarea id="initialSolution" name="initialSolution" maxlength="2000" rows="3" placeholder="내가 생각한 해결방안을 적어 주세요"></textarea>
-                <p class="record-hint">해결방안을 적고 대화하면 처음 생각이 따로 보관돼요.</p>
+                <p class="record-hint">토론을 시작하면 처음 생각으로 보관돼요.</p>
+                <button class="record-button" type="submit">탐구일지를 저장하고 토론 시작 <span aria-hidden="true">→</span></button>
               </form>
 
+
               <div id="comparison" class="comparison" hidden>
-                <div class="comparison-heading"><h3>처음 생각과 비교하기</h3><span>MY IDEAS</span></div>
-                <p class="record-hint">처음 생각은 그대로 보관돼요. 토론 후 달라진 생각을 적어 보세요.</p>
+                <div class="comparison-heading">                <h3>처음 생각과 비교하기</h3></div>
+                                <p class="record-hint">처음 생각은 1회차로 보관돼요. 저장하면 새 회차가 생겨요.</p>
                 <div class="comparison-grid">
                   <div class="initial-solution"><strong>처음 작성한 해결방안</strong><p id="initial-solution-text"></p></div>
                   <form id="revision-form">
                     <label for="current-solution">지금의 해결방안</label>
                     <textarea id="current-solution" maxlength="2000" rows="5" required></textarea>
+                    <fieldset class="change-checks">
+                      <legend>무엇이 바뀌었나요? (선택)</legend>
+                      <label><input type="checkbox" name="changes" value="대상"> 대상</label>
+                      <label><input type="checkbox" name="changes" value="방법"> 방법</label>
+                      <label><input type="checkbox" name="changes" value="범위"> 범위</label>
+                      <label><input type="checkbox" name="changes" value="시기"> 시기</label>
+                      <label><input type="checkbox" name="changes" value="역할"> 역할</label>
+                      <label><input type="checkbox" name="changes" value="기타"> 기타</label>
+                    </fieldset>
+                    <label for="change-reason">바뀐 이유 (선택)</label>
+                    <textarea id="change-reason" maxlength="1000" rows="3"></textarea>
+                    <label for="new-learning">새롭게 알게 된 사실 (선택)</label>
+                    <textarea id="new-learning" maxlength="1000" rows="3"></textarea>
                     <button class="secondary-button" type="submit">변경한 생각 저장</button>
                   </form>
                 </div>
@@ -129,15 +138,16 @@
                 <label class="secondary-button file-label" for="import-record">기록 파일 불러오기<input class="sr-only" type="file" id="import-record" accept=".json,application/json"></label>
                 <button type="button" class="text-button" id="reset-record">새 탐구 시작</button>
               </div>
+              </div>
             </section>
 
             <section class="coach-panel panel" id="coach" aria-labelledby="coach-title">
               <div class="coach-heading">
-                <div class="coach-avatar">✳</div>
-                <div><p class="eyebrow">YOUR THINKING PARTNER</p><h2 id="coach-title">AI 탐구 코치</h2></div>
-                <span class="coach-spark">✦</span>
+                <div class="coach-avatar">🌱</div>
+                <div><h2 id="coach-title">AI 탐구 코치</h2></div>
+                <span class="coach-spark">🍃</span>
               </div>
-              <p class="coach-intro">답을 대신 알려주기보다, 좋은 질문으로 여러분의 생각을 응원할게요.</p>
+              <p class="coach-intro">좋은 질문으로 여러분의 생각을 응원할게요.</p>
               <div class="chat-messages" id="chat-messages" role="log" aria-label="대화 내용" aria-live="polite">
                 <div class="chat-message">
                   <div class="chat-avatar" aria-hidden="true">✳</div>
@@ -164,12 +174,29 @@
                 <textarea id="chat-message" name="message" rows="2" maxlength="2000" placeholder="탐구 기록을 먼저 작성해 주세요" required disabled></textarea>
                 <button type="submit" aria-label="메시지 보내기" disabled><svg class="icon"><use href="#icon-send"/></svg></button>
               </form>
-              <p class="coach-footnote"><span>✦</span> 탐구 기록과 대화가 AI 답변을 위해 Google에 전송돼요. 실명, 학교명 등 개인정보는 입력하지 마세요. AI 답변은 자동 검사해도 틀릴 수 있어요.</p>
+              <p class="coach-footnote"><span>✦</span> 탐구 기록과 대화가 AI 답변을 위해 Google에 전송돼요. 개인정보는 쓰지 마세요. 답변은 틀릴 수 있어요.</p>
               <p class="coach-footnote">표시된 이해관계자는 생각을 넓히기 위한 가상의 관점이며, 해당 집단 전체의 의견이 아니에요.</p>
-              <p class="coach-footnote">답변이 이상하거나 불편하면 답변 아래의 신고·도움 버튼을 누르거나 선생님께 직접 알려 주세요.</p>
+              <p class="coach-footnote">불편한 답변은 아래 신고·도움 버튼이나 선생님께 알려 주세요.</p>
               <noscript><p class="chat-error">채팅을 사용하려면 자바스크립트를 켜 주세요.</p></noscript>
             </section>
           </div>
+          </div>
+          <section id="journal-view" class="journal-view" aria-labelledby="journal-title" hidden>
+            <div class="journal-page">
+              <h1 id="journal-title">탐구일지</h1>
+              <p id="journal-empty" class="journal-empty" hidden>아직 탐구일지가 없어요. 탐구 홈에서 먼저 작성해 주세요.</p>
+              <div id="journal" class="journal" hidden>
+                <div id="topic-list" class="topic-list" aria-label="탐구 주제"></div>
+                <div id="round-tabs" class="round-tabs" role="tablist" aria-label="탐구일지 회차">                </div>
+                <div id="round-view" class="round-view" role="tabpanel" aria-live="polite">
+                  <strong id="round-title"></strong>
+                  <p id="round-text"></p>
+                  <dl id="round-details" class="round-details"></dl>
+                </div>
+              </div>
+              <div class="journal-actions"><button type="button" class="text-button danger" id="clear-all">모든 기록 완전히 지우기</button></div>
+            </div>
+          </section>
           <footer class="footer"><span>물음표 <b>·</b> AI 탐구 코치</span><span>질문하고, 발견하고, 함께 성장해요.</span></footer>
         </div>
       </main>
