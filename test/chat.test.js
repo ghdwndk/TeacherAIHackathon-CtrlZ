@@ -1,6 +1,5 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createHash } = require('node:crypto');
 const handler = require('../api/chat');
 const privacy = require('../privacy');
 const exploration = {
@@ -189,27 +188,6 @@ test('upstream diagnostics distinguish review failures without logging private d
     ['[gemini]', 'review', 'http_status', 403],
     ['[gemini]', 'review', 'http_status', 403],
   ]);
-  assert.doesNotMatch(JSON.stringify(logs), /test-key|학생의 탐구 내용|학생의 대화 내용/);
-});
-
-test('temporary 404 diagnostics expose only a model match and short key fingerprint', async (t) => {
-  setEnvironment(t, { GEMINI: 'test-key', GEMINI_MODEL: 'gemini-2.5-flash' });
-  const logs = [];
-  t.mock.method(console, 'error', (...args) => logs.push(args));
-  t.mock.method(globalThis, 'fetch', async () => ({ ok: false, status: 404 }));
-  const res = await request({
-    exploration: { problem: '학생의 탐구 내용' },
-    messages: [{ role: 'user', content: '학생의 대화 내용' }],
-  });
-  assert.equal(res.statusCode, 502);
-  assert.deepEqual(logs, [
-    ['[gemini]', 'generation', 'http_status', 404],
-    ['[gemini-config-check]', 'model_matches', true, 'key_hash_prefix',
-      createHash('sha256').update('test-key').digest('hex').slice(0, 8)],
-  ]);
-  process.env.GEMINI_MODEL = 'another-model';
-  await request({ exploration: { problem: '학생의 탐구 내용' }, messages: [{ role: 'user', content: '학생의 대화 내용' }] });
-  assert.equal(logs[3][2], false);
   assert.doesNotMatch(JSON.stringify(logs), /test-key|학생의 탐구 내용|학생의 대화 내용/);
 });
 

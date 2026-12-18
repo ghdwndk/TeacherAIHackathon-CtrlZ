@@ -1,4 +1,3 @@
-const { createHash } = require('node:crypto');
 const privacy = require('../privacy');
 
 const MAX_MESSAGES = 21;
@@ -136,13 +135,7 @@ module.exports = async function handler(req, res) {
         body: JSON.stringify(payload),
         signal,
       });
-      if (!response.ok) {
-        console.error('[gemini]', stage, 'http_status', response.status);
-        if (stage === 'generation' && response.status === 404) {
-          const fingerprint = createHash('sha256').update(apiKey).digest('hex').slice(0, 8);
-          console.error('[gemini-config-check]', 'model_matches', model === 'gemini-2.5-flash', 'key_hash_prefix', fingerprint);
-        }
-      }
+      if (!response.ok) console.error('[gemini]', stage, 'http_status', response.status);
       return response;
     } catch (error) {
       console.error('[gemini]', stage, signal.aborted ? 'timeout' : 'network_error');
