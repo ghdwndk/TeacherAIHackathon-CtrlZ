@@ -514,6 +514,8 @@ test('ordinary discussion asks measured questions and responds to student questi
   for (const payload of [payloads[0], payloads[2]]) {
     const prompt = payload.systemInstruction.parts[0].text;
     assert.match(prompt, /일반 토론에서는.*적절하게 질문하되 지나치게 질문하지 마세요/);
+    assert.match(prompt, /상황에 맞는 열린 질문을 조금 더 자주 하세요/);
+    assert.match(prompt, /매번 질문할 필요는 없으며/);
     assert.match(prompt, /학생이 질문하면 질문의 뜻에 먼저 반응하고/);
     assert.match(prompt, /학생의 질문을 외면한 채 되묻기만 하지 마세요/);
     assert.doesNotMatch(prompt, /이번 요청은 마지막 코치 답변에 대한 단계별 힌트/);
