@@ -84,56 +84,43 @@
           <section class="journey section-block" id="journey" aria-labelledby="journey-title">
             <div class="section-heading">
               <div><p class="eyebrow">YOUR JOURNEY</p><h2 id="journey-title">우리의 탐구 여정 <span>✳</span></h2><p>질문에서 나만의 해결 방안까지, 차근차근 함께해요.</p></div>
-              <span class="section-caption">4 STEPS TO EXPLORE <span>↗</span></span>
+              <span class="section-caption">6 LESSONS TO EXPLORE <span>↗</span></span>
             </div>
-            <div class="steps">
-              <article class="step-card step-one">
-                <div class="step-top"><span class="step-number">STEP 01</span><span class="step-icon"><svg class="icon"><use href="#icon-search"/></svg></span></div>
-                <h3>문제 발견하기</h3><p>우리 주변에서 궁금한<br>사회문제를 찾아봐요.</p>
-                <span class="step-tag">관찰하고 질문하기</span>
-              </article>
-              <article class="step-card step-two">
-                <div class="step-top"><span class="step-number">STEP 02</span><span class="step-icon"><svg class="icon"><use href="#icon-chart"/></svg></span></div>
-                <h3>자료 살펴보기</h3><p>믿을 수 있는 통계와 자료로<br>문제를 자세히 들여다봐요.</p>
-                <span class="step-tag">자료 찾고 해석하기</span>
-              </article>
-              <article class="step-card step-three">
-                <div class="step-top"><span class="step-number">STEP 03</span><span class="step-icon"><svg class="icon"><use href="#icon-chat"/></svg></span></div>
-                <h3>생각 넓히기</h3><p>다양한 관점과 질문을 통해<br>생각을 깊이 있게 다듬어요.</p>
-                <span class="step-tag">질문하고 돌아보기</span>
-              </article>
-              <article class="step-card step-four">
-                <div class="step-top"><span class="step-number">STEP 04</span><span class="step-icon"><svg class="icon"><use href="#icon-bulb"/></svg></span></div>
-                <h3>해결 방안 그리기</h3><p>탐구한 내용을 바탕으로<br>나만의 아이디어를 만들어요.</p>
-                <span class="step-tag">생각을 세상에 잇기</span>
-              </article>
+            <div class="steps" aria-label="현재 차시 선택">
+              <button type="button" class="step-card lesson-choice" data-lesson="1" aria-pressed="true"><span class="step-number">1차시</span><strong>사회문제 발견</strong><span>직접 주제를 정해요 · AI 없음</span></button>
+              <button type="button" class="step-card lesson-choice" data-lesson="2" aria-pressed="false"><span class="step-number">2차시</span><strong>통계자료 찾기</strong><span>필요한 자료와 출처를 살펴봐요</span></button>
+              <button type="button" class="step-card lesson-choice" data-lesson="3" aria-pressed="false"><span class="step-number">3차시</span><strong>자료 분석과 해석</strong><span>분석의 근거를 생각해요</span></button>
+              <button type="button" class="step-card lesson-choice" data-lesson="4" aria-pressed="false"><span class="step-number">4차시</span><strong>해결방안 구상</strong><span>내 방안의 조건을 살펴봐요</span></button>
+              <button type="button" class="step-card lesson-choice" data-lesson="5" aria-pressed="false"><span class="step-number">5차시</span><strong>이해관계자 토론</strong><span>다른 관점과 힌트를 활용해요</span></button>
+              <button type="button" class="step-card lesson-choice" data-lesson="6" aria-pressed="false"><span class="step-number">6차시</span><strong>공유와 성찰</strong><span>직접 정리해요 · AI 없음</span></button>
             </div>
-            <p class="feature-note">차시별 활동은 추후 제공될 예정이에요.</p>
+            <p class="feature-note" id="lesson-description" role="status" aria-live="polite"></p>
           </section>
 
           <div class="bottom-grid">
             <section class="idea-panel panel" id="record" aria-labelledby="idea-title">
               <div class="panel-heading"><div><p class="eyebrow">MY EXPLORATION</p><h2 id="idea-title">나의 탐구 기록</h2></div><span class="heading-star">✳</span></div>
-              <p class="panel-description">AI와 대화하기 전에 내 생각을 먼저 정리해요. 모든 항목은 필수예요.</p>
-              <p class="record-notice">작성 중인 내용은 토론 시작 전까지 저장되지 않아요. 기록과 대화는 이 탭에만 저장되므로 탭을 닫기 전 기록 파일을 저장하세요. 전화번호, 이메일, 주민등록번호는 차단하며 실명과 학교명도 입력하지 마세요. 자동 검사는 모든 개인정보를 찾지는 못해요.</p>
+              <p class="panel-description">차시에 맞는 항목부터 직접 작성해요. 이전 기록은 다음 차시에도 이어집니다.</p>
+              <p class="record-notice">작성 중인 내용은 개인정보 검사 후 이 탭에 임시 저장돼요. 탭을 닫기 전 기록 파일을 저장하세요. 전화번호, 이메일, 주민등록번호는 차단하며 실명과 학교명도 입력하지 마세요. 자동 검사는 모든 개인정보를 찾지는 못해요.</p>
+              <p class="record-hint">기록 파일을 불러올 때는 차시에 관계없이 이전 AI 답변의 안전 검토를 위해 해당 내용이 Google에 전송될 수 있어요.</p>
               <p id="record-status" class="record-status" role="status" aria-live="polite"></p>
               <form id="exploration-form" class="exploration-form">
-                <label for="problem">선택한 사회문제</label>
+                <label for="problem">1차시 · 선택한 사회문제</label>
                 <input id="problem" name="problem" maxlength="2000" required placeholder="어떤 사회문제를 선택했나요?">
-                <label for="sdgs">관련 SDGs</label>
+                <label for="sdgs">1차시 · 관련 SDGs</label>
                 <input id="sdgs" name="sdgs" maxlength="2000" required placeholder="예: SDG 11 지속가능한 도시와 공동체">
-                <label for="statistics">직접 찾은 통계자료</label>
-                <textarea id="statistics" name="statistics" maxlength="2000" rows="2" required placeholder="찾은 자료의 제목이나 내용을 적어 주세요"></textarea>
-                <label for="source">통계자료 출처</label>
+                <label for="statistics">2차시 · 필요한 통계자료 또는 직접 찾은 자료</label>
+                <textarea id="statistics" name="statistics" maxlength="2000" rows="2" required placeholder="필요한 자료에 대한 내 생각이나 찾은 자료를 적어 주세요"></textarea>
+                <label for="source">2차시 · 통계자료 출처</label>
                 <input id="source" name="source" maxlength="2000" required placeholder="기관명과 자료 링크 등을 적어 주세요">
-                <label for="figures">주요 통계 수치</label>
+                <label for="figures">2차시 · 주요 통계 수치</label>
                 <textarea id="figures" name="figures" maxlength="2000" rows="2" required placeholder="살펴본 수치와 단위를 적어 주세요"></textarea>
-                <label for="analysis">통계 분석 결과</label>
+                <label for="analysis">3차시 · 통계 분석 결과와 내 해석</label>
                 <textarea id="analysis" name="analysis" maxlength="2000" rows="2" required placeholder="자료를 보고 알게 된 점은 무엇인가요?"></textarea>
-                <label for="initialSolution">나의 첫 해결방안</label>
+                <label for="initialSolution">4차시 · 나의 첫 해결방안</label>
                 <textarea id="initialSolution" name="initialSolution" maxlength="2000" rows="3" required placeholder="내가 생각한 해결방안을 적어 주세요"></textarea>
-                <p class="record-hint">토론을 시작하면 이 해결방안이 처음 생각으로 따로 보관돼요.</p>
-                <button class="record-button" type="submit">탐구 기록을 저장하고 토론 시작 <span aria-hidden="true">→</span></button>
+                <p class="record-hint">5차시 토론을 시작하면 첫 해결방안이 따로 보관돼요. 토론 전 모든 항목을 채워 주세요.</p>
+                <button class="record-button" type="submit" hidden>5차시 토론 시작 <span aria-hidden="true">→</span></button>
               </form>
 
               <div id="comparison" class="comparison" hidden>
@@ -147,9 +134,22 @@
                     <button class="secondary-button" type="submit">변경한 생각 저장</button>
                   </form>
                 </div>
+                <div class="reflection-form">
+                  <label for="decision">토론 후 나의 선택 (선택 사항)</label>
+                  <select id="decision">
+                    <option value="">선택하지 않음</option>
+                    <option value="changed">처음 해결방안을 수정했어요</option>
+                    <option value="maintained">처음 해결방안을 유지했어요</option>
+                  </select>
+                  <label for="decision-reason">그렇게 생각한 이유 (선택 사항)</label>
+                  <textarea id="decision-reason" maxlength="2000" rows="3" placeholder="수정하거나 유지한 이유를 적어 보세요"></textarea>
+                  <label for="reflection">새롭게 알게 된 점이나 느낀 점 (선택 사항)</label>
+                  <textarea id="reflection" maxlength="2000" rows="3" placeholder="탐구하며 새롭게 알게 된 점이나 느낀 점을 적어 보세요"></textarea>
+                </div>
               </div>
               <div class="record-actions">
                 <button type="button" class="secondary-button" id="export-record" disabled>기록 파일 저장</button>
+                <button type="button" class="secondary-button" id="export-text" disabled>제출용 텍스트 저장</button>
                 <label class="secondary-button file-label" for="import-record">기록 파일 불러오기<input class="sr-only" type="file" id="import-record" accept=".json,application/json"></label>
                 <button type="button" class="text-button" id="reset-record">새 탐구 시작</button>
               </div>
@@ -161,7 +161,7 @@
                 <div><p class="eyebrow">YOUR THINKING PARTNER</p><h2 id="coach-title">AI 탐구 코치</h2></div>
                 <span class="coach-spark">✦</span>
               </div>
-              <p class="coach-intro">답을 대신 알려주기보다, 좋은 질문으로<br>여러분의 생각을 응원할게요.</p>
+              <p class="coach-intro" id="coach-intro">답을 대신 알려주기보다, 좋은 질문으로 여러분의 생각을 응원할게요.</p>
               <div class="chat-messages" id="chat-messages" role="log" aria-label="대화 내용" aria-live="polite">
                 <div class="chat-message">
                   <div class="chat-avatar" aria-hidden="true">✳</div>

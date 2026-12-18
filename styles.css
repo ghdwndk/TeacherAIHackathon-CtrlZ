@@ -91,7 +91,7 @@ h1, h2, h3, p { margin-top: 0; }
 .section-heading > div > p:last-child { margin: 8px 0 0; color: #98a69b; font-size: 11px; }
 .section-caption { color: #aab9ac; font-size: 9px; font-weight: 800; letter-spacing: .08em; white-space: nowrap; }
 .section-caption span { padding-left: 8px; font-size: 14px; }
-.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .step-card { min-height: 170px; padding: 18px; border: 1px solid var(--border); border-radius: 11px; background: #fff; }
 .step-top { display: flex; justify-content: space-between; align-items: start; margin-bottom: 12px; }
 .step-number { color: #a6b6a8; font-size: 9px; font-weight: 800; letter-spacing: .08em; }
@@ -104,6 +104,11 @@ h1, h2, h3, p { margin-top: 0; }
 .step-card > p { margin: 0 0 14px; color: #95a399; font-size: 11px; line-height: 1.6; }
 .step-tag { color: #8bab91; font-size: 10px; font-weight: 700; }
 .feature-note { margin: 10px 2px 0; color: #a0ada2; font-size: 10px; }
+.lesson-choice { display: grid; gap: 8px; align-content: start; min-height: 100px; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.lesson-choice strong { font-size: 13px; }
+.lesson-choice > span:last-child { color: #7e9282; font-size: 11px; line-height: 1.5; }
+.lesson-choice[aria-pressed="true"] { border-color: #59966c; background: #eff7eb; }
+.lesson-choice:disabled { opacity: .6; cursor: not-allowed; }
 
 .bottom-grid { display: grid; grid-template-columns: 1.08fr 1fr; gap: 16px; margin-top: 34px; }
 .panel { min-width: 0; padding: 23px 24px; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
@@ -126,7 +131,7 @@ h1, h2, h3, p { margin-top: 0; }
 .record-status.error { color: #a34545; }
 .exploration-form { display: grid; gap: 7px; }
 .exploration-form label, .comparison label { margin-top: 8px; color: #536e5b; font-size: 12px; font-weight: 700; }
-.exploration-form input, .exploration-form textarea, .comparison textarea { width: 100%; padding: 10px 11px; border: 1px solid #dfe9df; border-radius: 7px; background: #fff; color: var(--ink); font: inherit; font-size: 12px; line-height: 1.5; resize: vertical; }
+.exploration-form input, .exploration-form textarea, .comparison textarea, .comparison select { width: 100%; padding: 10px 11px; border: 1px solid #dfe9df; border-radius: 7px; background: #fff; color: var(--ink); font: inherit; font-size: 12px; line-height: 1.5; resize: vertical; }
 .exploration-form input:read-only, .exploration-form textarea:read-only { background: #f7faf6; color: #677e6d; }
 .record-hint { margin: 3px 0 7px; color: #84998a; font-size: 11px; line-height: 1.6; }
 .record-button, .secondary-button, .text-button { border: 0; border-radius: 7px; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
@@ -146,6 +151,7 @@ h1, h2, h3, p { margin-top: 0; }
 .initial-solution strong { color: #62846a; font-size: 11px; }
 .initial-solution p { margin: 10px 0 0; color: #506b56; font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .comparison form { display: grid; align-content: start; gap: 8px; }
+.reflection-form { display: grid; gap: 7px; margin-top: 15px; }
 .comparison label { margin: 0; }
 .record-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 18px; }
 .coach-panel { background: #fcfdfb; }
@@ -157,6 +163,7 @@ h1, h2, h3, p { margin-top: 0; }
 .coach-spark { margin-left: auto; align-self: flex-start; color: #c7dcbf; font-size: 19px; }
 .coach-intro { margin: 17px 0; color: #8f9e92; font-size: 11px; line-height: 1.8; }
 .chat-messages { display: grid; gap: 12px; max-height: 320px; overflow-y: auto; margin-bottom: 12px; }
+.chat-messages[hidden], .chat-input[hidden] { display: none; }
 .chat-message { display: flex; gap: 9px; align-items: flex-start; }
 .chat-message > div:last-child { min-width: 0; }
 .chat-message.user { justify-content: flex-end; }

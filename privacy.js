@@ -7,7 +7,7 @@
   const servicePhone = new RegExp(`(?<!\\d)1[568]\\d{2}${separators}\\d{4}(?!\\d)`);
   const internationalPhone = /(?<!\d)\+(?:\d[\s()./\-·‐‑–—]{0,4}){8,15}(?!\d)/;
   const resident = /(?<!\d)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])[\s\-·‐‑–—]*[1-8]\d{6}(?!\d)/;
-  const email = /[a-z0-9.!#$%&'*+/=?^_`{|}~-]+\s*@\s*[a-z0-9-]+(?:\s*\.\s*[a-z0-9-]+)+/i;
+  const email = /[\p{L}\p{M}\p{N}.!#$%&'*+/=?^_`{|}~-]+\s*@\s*[\p{L}\p{M}\p{N}-]+(?:\s*\.\s*[\p{L}\p{M}\p{N}-]+)+/iu;
 
   function contains(text) {
     if (typeof text !== 'string') return false;
