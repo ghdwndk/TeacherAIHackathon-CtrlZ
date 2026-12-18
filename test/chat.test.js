@@ -494,6 +494,35 @@ test('hint requests include the student thought and previous stages and use the 
   }
 });
 
+test('ordinary discussion asks measured questions and responds to student questions with a clue', async (t) => {
+  setEnvironment(t, { GEMINI: 'test-key', GEMINI_MODEL: 'test-model' });
+  const payloads = [];
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    const payload = JSON.parse(options.body);
+    payloads.push(payload);
+    if (isReview(payload)) return result('{"safe":true}');
+    const message = payload.contents.at(-1).parts[0].text;
+    return generated(message.includes('무엇인가요')
+      ? '자료 출처가 궁금하군요. 출처는 자료를 만든 기관이나 자료가 나온 곳을 뜻해요. 통계의 작성 기관부터 살펴보면 실마리를 찾을 수 있어요.'
+      : '이용하는 사람들의 입장을 생각했군요. 어떤 점을 더 살펴보면 좋을까요?', '탐구 코치');
+  });
+  const discussion = await request({ exploration, messages: [{ role: 'user', content: '이용하는 사람을 생각했어요.' }] });
+  assert.match(discussion.body.reply, /어떤 점을 더 살펴보면 좋을까요/);
+  const answer = await request({ exploration, messages: [{ role: 'user', content: '자료 출처는 무엇인가요?' }] });
+  assert.match(answer.body.reply, /자료를 만든 기관/);
+  assert.match(answer.body.reply, /실마리/);
+  for (const payload of [payloads[0], payloads[2]]) {
+    const prompt = payload.systemInstruction.parts[0].text;
+    assert.match(prompt, /일반 토론에서는.*적절하게 질문하되 지나치게 질문하지 마세요/);
+    assert.match(prompt, /학생이 질문하면 질문의 뜻에 먼저 반응하고/);
+    assert.match(prompt, /학생의 질문을 외면한 채 되묻기만 하지 마세요/);
+    assert.doesNotMatch(prompt, /이번 요청은 마지막 코치 답변에 대한 단계별 힌트/);
+  }
+  for (const payload of [payloads[1], payloads[3]]) {
+    assert.match(payload.systemInstruction.parts[0].text, /일반 토론에 적용되는 교사 규칙/);
+  }
+});
+
 test('default coaching allows explanations and new hints use teacher-style guidance through review and regeneration', async (t) => {
   setEnvironment(t, { GEMINI: 'test-key', GEMINI_MODEL: 'test-model' });
   const payloads = [];
@@ -503,7 +532,8 @@ test('default coaching allows explanations and new hints use teacher-style guida
     payloads.push(payload);
     if (isReview(payload)) {
       const { reply } = JSON.parse(payload.contents[0].parts[0].text);
-      return result(JSON.stringify({ safe: !reply.includes('?') }));
+      const { hint } = JSON.parse(payload.contents[0].parts[0].text);
+      return result(JSON.stringify({ safe: !hint || !reply.includes('?') }));
     }
     if (payload.systemInstruction.parts[0].text.includes('이번 요청은 마지막 코치 답변에 대한 단계별 힌트')) {
       hintGenerations++;
@@ -518,7 +548,7 @@ test('default coaching allows explanations and new hints use teacher-style guida
   assert.match(conversation.body.reply, /조사 대상/);
   assert.doesNotMatch(conversation.body.reply, /\?/);
   assert.match(payloads[0].systemInstruction.parts[0].text, /질문은 필요할 때 사용하고 매번 질문으로 끝내지 않아도/);
-  assert.match(payloads[0].systemInstruction.parts[0].text, /학생의 말에 공감하고 내용을 중립적으로 받아들인 뒤/);
+  assert.match(payloads[0].systemInstruction.parts[0].text, /일반 토론에서는 학생의 말에 공감하고 내용을 중립적으로 받아들인 뒤/);
 
   const hintMessages = [...messages, { role: 'assistant', content: conversation.body.reply, perspective: '탐구 코치' }];
   const hint = { level: 1, perspective: '탐구 코치', previousHints: [] };
