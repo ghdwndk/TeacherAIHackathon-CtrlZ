@@ -168,6 +168,17 @@ h1, h2, h3, p { margin-top: 0; }
 .chat-message.user .chat-bubble { border-radius: 10px 2px 10px 10px; background: #e8f0f3; color: #45636d; }
 .chat-status { min-height: 1em; margin: 0 0 8px; color: #66836d; font-size: 11px; }
 .chat-status.error, .chat-error { color: #a34545; }
+.hint-panel { margin: 0 0 12px; padding: 12px; border: 1px solid #dfeadd; border-radius: 8px; background: #f8fbf6; }
+.hint-panel[hidden], .hint-panel [hidden] { display: none; }
+.hint-panel h3 { margin: 0; color: #496551; font-size: 12px; }
+.hint-panel p, .hint-panel label { color: #627a68; font-size: 11px; line-height: 1.6; }
+.hint-panel form { display: grid; gap: 7px; }
+.hint-panel label { font-weight: 700; }
+.hint-panel textarea { width: 100%; padding: 9px; border: 1px solid #dfe9df; border-radius: 7px; color: var(--ink); font: inherit; font-size: 12px; resize: vertical; }
+.hint-panel button { justify-self: start; }
+.perspective-label { margin: 0 0 5px; color: #397657; font-size: 11px; font-weight: 700; overflow-wrap: anywhere; }
+.hint-entry { margin-top: 9px; padding: 10px; border-left: 3px solid #b5d5ad; background: #f8fbf6; color: #496551; font-size: 11px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.hint-entry p { margin: 3px 0; }
 .chat-input { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 6px 6px 13px; border: 1px solid #e8eee7; border-radius: 8px; color: #b1bdb1; font-size: 10px; }
 .chat-input textarea { width: 100%; min-width: 0; resize: vertical; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 12px; line-height: 1.5; }
 .chat-input textarea::placeholder { color: #a0ada2; }

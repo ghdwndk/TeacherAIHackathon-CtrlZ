@@ -169,12 +169,23 @@
                 </div>
               </div>
               <p class="chat-status" id="chat-status" role="status" aria-live="polite"></p>
+              <section class="hint-panel" id="hint-panel" aria-labelledby="hint-title" hidden>
+                <h3 id="hint-title">생각을 이어가는 힌트</h3>
+                <p id="hint-description">힌트는 필요할 때만 사용해요. 먼저 질문에 대한 내 생각을 적어 주세요.</p>
+                <form id="hint-form">
+                  <label for="hint-thought">지금까지 생각한 내용</label>
+                  <textarea id="hint-thought" maxlength="2000" rows="2" required placeholder="어디까지 생각했는지, 무엇이 어려운지 적어 보세요"></textarea>
+                  <button type="submit" class="secondary-button" id="hint-button">1단계 힌트 요청</button>
+                </form>
+                <p id="hint-help" hidden>더 어려우면 선생님께 도움을 요청해 보세요.</p>
+              </section>
               <form class="chat-input" id="chat-form">
                 <label class="sr-only" for="chat-message">탐구 코치에게 보낼 메시지</label>
                 <textarea id="chat-message" name="message" rows="2" maxlength="2000" placeholder="탐구 기록을 먼저 작성해 주세요" required disabled></textarea>
                 <button type="submit" aria-label="메시지 보내기" disabled><svg class="icon"><use href="#icon-send"/></svg></button>
               </form>
               <p class="coach-footnote"><span>✦</span> 탐구 기록과 대화가 AI 답변을 위해 Google에 전송돼요. 실명, 학교명 등 개인정보는 입력하지 마세요. AI 답변은 자동 검사해도 틀릴 수 있어요.</p>
+              <p class="coach-footnote">표시된 이해관계자는 생각을 넓히기 위한 가상의 관점이며, 해당 집단 전체의 의견이 아니에요.</p>
               <p class="coach-footnote">답변이 이상하거나 불편하면 답변 아래의 신고·도움 버튼을 누르거나 선생님께 직접 알려 주세요.</p>
               <noscript><p class="chat-error">채팅을 사용하려면 자바스크립트를 켜 주세요.</p></noscript>
             </section>

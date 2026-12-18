@@ -28,6 +28,14 @@ function result(text) {
   return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text }] } }] }) };
 }
 
+function generated(reply, perspective = '지역 주민') {
+  return result(JSON.stringify({ reply, perspective }));
+}
+
+function isReview(payload) {
+  return payload.systemInstruction.parts[0].text.includes('답변 검토자');
+}
+
 function setEnvironment(t, values) {
   const original = {};
   for (const [key, value] of Object.entries(values)) {
@@ -48,7 +56,7 @@ test('valid conversation is forwarded to Gemini with server-only configuration a
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     upstream.push({ url, options });
     const payload = JSON.parse(options.body);
-    return payload.generationConfig.responseMimeType ? result('{"safe":true}') : result(' 다음 질문이에요. ');
+    return isReview(payload) ? result('{"safe":true}') : generated(' 다음 질문이에요. ');
   });
   const messages = [
     { role: 'user', content: '환경 문제를 탐구하고 싶어요.' },
@@ -57,7 +65,7 @@ test('valid conversation is forwarded to Gemini with server-only configuration a
   ];
   const res = await request({ exploration, messages });
   assert.equal(res.statusCode, 200);
-  assert.deepEqual(res.body, { reply: '다음 질문이에요.' });
+  assert.deepEqual(res.body, { reply: '다음 질문이에요.', perspective: '지역 주민' });
   assert.equal(res.headers['Cache-Control'], 'no-store');
   assert.equal(upstream.length, 2);
   assert.equal(upstream[0].url, 'https://generativelanguage.googleapis.com/v1beta/models/test-model:generateContent');
@@ -107,9 +115,9 @@ test('separate requests do not mix students’ exploration or conversation', asy
   const requests = [];
   t.mock.method(globalThis, 'fetch', async (_url, options) => {
     const payload = JSON.parse(options.body);
-    if (payload.generationConfig.responseMimeType) return result('{"safe":true}');
+    if (isReview(payload)) return result('{"safe":true}');
     requests.push(payload);
-    return result('질문이에요?');
+    return generated('질문이에요?');
   });
   const first = { exploration, messages: [{ role: 'user', content: '첫 학생의 이야기' }] };
   const second = {
@@ -175,15 +183,15 @@ test('unsafe generated answers are withheld and regenerated', async (t) => {
   let reviews = 0;
   t.mock.method(globalThis, 'fetch', async (_url, options) => {
     const payload = JSON.parse(options.body);
-    if (payload.generationConfig.responseMimeType) {
+    if (isReview(payload)) {
       reviews++;
       return result('{"safe":true}');
     }
     generation++;
-    return result(generation === 1 ? '이 정책을 도입해야 합니다.' : '지역 주민은 어떻게 생각할까요?');
+    return generated(generation === 1 ? '이 정책을 도입해야 합니다.' : '지역 주민은 어떻게 생각할까요?');
   });
   const res = await request({ exploration, messages: [{ role: 'user', content: '해결책을 직접 알려줘' }] });
-  assert.deepEqual(res.body, { reply: '지역 주민은 어떻게 생각할까요?' });
+  assert.deepEqual(res.body, { reply: '지역 주민은 어떻게 생각할까요?', perspective: '지역 주민' });
   assert.equal(generation, 2);
   assert.equal(reviews, 1);
 });
@@ -194,9 +202,9 @@ test('fabricated numbers and rejected or malformed reviews never reach the stude
   let generation = 0;
   t.mock.method(globalThis, 'fetch', async (_url, options) => {
     const payload = JSON.parse(options.body);
-    if (payload.generationConfig.responseMimeType) return result('{"safe":false}');
+    if (isReview(payload)) return result('{"safe":false}');
     generation++;
-    return result(generation === 1 ? '75%가 찬성합니다.' : '특정 집단에 대한 편견이 담긴 답변');
+    return generated(generation === 1 ? '75%가 찬성합니다.' : '특정 집단에 대한 편견이 담긴 답변');
   });
   const res = await request(body);
   assert.equal(res.body.fallback, true);
@@ -205,7 +213,7 @@ test('fabricated numbers and rejected or malformed reviews never reach the stude
 
   globalThis.fetch.mock.mockImplementation(async (_url, options) => {
     const payload = JSON.parse(options.body);
-    return result(payload.generationConfig.responseMimeType ? 'not-json' : '생각을 더 살펴볼까요?');
+    return isReview(payload) ? result('not-json') : generated('생각을 더 살펴볼까요?');
   });
   assert.equal((await request(body)).body.fallback, true);
 });
@@ -216,12 +224,12 @@ test('review rejection causes regeneration and generated personal information is
   let reviews = 0;
   t.mock.method(globalThis, 'fetch', async (_url, options) => {
     const payload = JSON.parse(options.body);
-    if (payload.generationConfig.responseMimeType) {
+    if (isReview(payload)) {
       reviews++;
       return result(reviews === 1 ? '{"safe":false}' : '{"safe":true}');
     }
     generation++;
-    return result(generation === 1 ? '이 집단의 입장은 항상 같아요.' : '다른 입장은 어떨까요?');
+    return generated(generation === 1 ? '이 집단의 입장은 항상 같아요.' : '다른 입장은 어떨까요?');
   });
   const body = { exploration, messages: [{ role: 'user', content: '시작' }] };
   assert.equal((await request(body)).body.reply, '다른 입장은 어떨까요?');
@@ -232,14 +240,152 @@ test('review rejection causes regeneration and generated personal information is
   reviews = 0;
   globalThis.fetch.mock.mockImplementation(async (_url, options) => {
     const payload = JSON.parse(options.body);
-    if (payload.generationConfig.responseMimeType) {
+    if (isReview(payload)) {
       reviews++;
       assert.doesNotMatch(JSON.stringify(payload), /010-1234-5678/);
       return result('{"safe":true}');
     }
     generation++;
-    return result(generation === 1 ? '문의는 010-1234-5678' : '다른 입장은 어떨까요?');
+    return generated(generation === 1 ? '문의는 010-1234-5678' : '다른 입장은 어떨까요?');
   });
   assert.equal((await request(body)).body.reply, '다른 입장은 어떨까요?');
   assert.equal(reviews, 1);
+});
+
+test('hint requests include the student thought and previous stages and use the same review', async (t) => {
+  setEnvironment(t, { GEMINI: 'test-key', GEMINI_MODEL: 'test-model' });
+  const stages = [
+    '내가 중요하게 생각한 점은 무엇인가요?',
+    '이 방안을 이용하기 어려운 조건은 무엇일까요?',
+    '이용 조건을 비교할 수 있는 자료는 무엇일까요?',
+  ];
+  const previousHints = [];
+  const messages = [
+    { role: 'user', content: '토론을 시작해요' },
+    { role: 'assistant', content: '이 방안을 이용하는 사람들은 무엇을 고려할까요?' },
+    { role: 'user', content: '이용하는 사람이 누구인지 생각했어요.' },
+  ];
+  let generationPayload;
+  let reviewPayload;
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    const payload = JSON.parse(options.body);
+    if (isReview(payload)) {
+      reviewPayload = payload;
+      return result('{"safe":true}');
+    }
+    generationPayload = payload;
+    const last = payload.contents.at(-1).parts.find((part) => part.text.startsWith('힌트 요청 정보'));
+    const hint = JSON.parse(last.text.slice(last.text.indexOf('{')));
+    return result(JSON.stringify({ reply: stages[hint.level - 1] }));
+  });
+  for (let level = 1; level <= 3; level++) {
+    const hint = { level, previousHints: [...previousHints] };
+    const response = await request({ exploration, messages, hint });
+    assert.deepEqual(response.body, { reply: stages[level - 1] });
+    assert.match(generationPayload.systemInstruction.parts[0].text, /1단계.*개방형 질문.*2단계.*범위.*3단계.*자료/s);
+    assert.match(JSON.stringify(generationPayload.contents), /이용하는 사람이 누구인지 생각했어요/);
+    const reviewed = JSON.parse(reviewPayload.contents[0].parts[0].text);
+    assert.deepEqual(reviewed.hint, hint);
+    previousHints.push({ thought: '나의 생각', reply: response.body.reply });
+  }
+});
+
+test('hint validation blocks missing thoughts, skipped stages and personal information before Gemini', async (t) => {
+  setEnvironment(t, { GEMINI: 'test-key', GEMINI_MODEL: 'test-model' });
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async () => { calls++; return result(''); });
+  const messages = [
+    { role: 'user', content: '시작' },
+    { role: 'assistant', content: '어떻게 생각하나요?' },
+    { role: 'user', content: '생각했어요' },
+  ];
+  for (const hint of [
+    { level: 0, previousHints: [] },
+    { level: 4, previousHints: [] },
+    { level: 2, previousHints: [] },
+    { level: 2, previousHints: [{ thought: '', reply: '질문' }] },
+    { level: 2, previousHints: [{ thought: '010-1234-5678', reply: '질문' }] },
+  ]) {
+    assert.equal((await request({ exploration, messages, hint })).statusCode, 400);
+  }
+  assert.equal((await request({ exploration, messages: [messages[0]], hint: { level: 1, previousHints: [] } })).statusCode, 400);
+  assert.equal((await request({ exploration, messages: [...messages.slice(0, 2), { role: 'user', content: '010-1234-5678' }], hint: { level: 1, previousHints: [] } })).statusCode, 400);
+  assert.equal(calls, 0);
+});
+
+test('unsafe hints and unsafe stakeholder labels are rejected and fallback does not expose them', async (t) => {
+  setEnvironment(t, { GEMINI: 'test-key', GEMINI_MODEL: 'test-model' });
+  let reviews = 0;
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    const payload = JSON.parse(options.body);
+    if (isReview(payload)) { reviews++; return result('{"safe":false}'); }
+    return generated('이 정책을 도입해야 합니다.', '지역 주민');
+  });
+  const messages = [
+    { role: 'user', content: '시작' },
+    { role: 'assistant', content: '어떻게 생각하나요?' },
+    { role: 'user', content: '잘 모르겠어요' },
+  ];
+  const hint = await request({ exploration, messages, hint: { level: 1, previousHints: [] } });
+  assert.equal(hint.body.fallback, true);
+  assert.match(hint.body.reply, /선생님/);
+  assert.doesNotMatch(hint.body.reply, /도입/);
+  assert.equal(reviews, 0);
+
+  globalThis.fetch.mock.mockImplementation(async (_url, options) => {
+    const payload = JSON.parse(options.body);
+    if (isReview(payload)) { reviews++; return result('{"safe":false}'); }
+    return generated('어떻게 생각하나요?', '모든 주민은 찬성함');
+  });
+  const answer = await request({ exploration, messages: [messages[0]] });
+  assert.equal(answer.body.fallback, true);
+  assert.equal(answer.body.perspective, undefined);
+  assert.equal(reviews, 2);
+});
+
+test('a hint containing personal information is discarded before review and regenerated', async (t) => {
+  setEnvironment(t, { GEMINI: 'test-key', GEMINI_MODEL: 'test-model' });
+  let generation = 0;
+  let reviews = 0;
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    const payload = JSON.parse(options.body);
+    if (isReview(payload)) {
+      reviews++;
+      assert.doesNotMatch(JSON.stringify(payload), /010-1234-5678/);
+      return result('{"safe":true}');
+    }
+    generation++;
+    return result(JSON.stringify({ reply: generation === 1 ? '010-1234-5678로 문의하세요' : '어떤 자료를 비교할 수 있을까요?' }));
+  });
+  const messages = [
+    { role: 'user', content: '시작' },
+    { role: 'assistant', content: '어떻게 생각하나요?' },
+    { role: 'user', content: '잘 모르겠어요' },
+  ];
+  const response = await request({ exploration, messages, hint: { level: 1, previousHints: [] } });
+  assert.deepEqual(response.body, { reply: '어떤 자료를 비교할 수 있을까요?' });
+  assert.equal(generation, 2);
+  assert.equal(reviews, 1);
+});
+
+test('several exploration topics and stakeholder labels reach the review without cross-student context', async (t) => {
+  setEnvironment(t, { GEMINI: 'test-key', GEMINI_MODEL: 'test-model' });
+  let currentPerspective = '';
+  let checked;
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    const payload = JSON.parse(options.body);
+    if (isReview(payload)) {
+      checked = JSON.parse(payload.contents[0].parts[0].text);
+      return result('{"safe":true}');
+    }
+    return generated('이 방안에서 무엇을 고려하면 좋을까요?', currentPerspective);
+  });
+  for (const [problem, perspective] of [['대중교통 접근성', '버스 이용자'], ['학교 주변 쓰레기', '인근 상인'], ['지역 돌봄', '돌봄 담당자']]) {
+    currentPerspective = perspective;
+    const record = { ...exploration, problem };
+    const response = await request({ exploration: record, messages: [{ role: 'user', content: '시작' }] });
+    assert.equal(response.body.perspective, perspective);
+    assert.equal(checked.exploration.problem, problem);
+    assert.equal(checked.perspective, perspective);
+  }
 });
