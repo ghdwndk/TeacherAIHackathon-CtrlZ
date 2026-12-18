@@ -35,9 +35,10 @@ AI에게 직접적인 해결책이나 분석을 대신 작성하지 않도록 �
 
 - **화면:** HTML, CSS, 바닐라 JavaScript (`index.html`, `styles.css`, `chat.js`, `favicon.svg`)
 - **API:** Node.js 서버 함수와 Google Gemini REST API (`api/chat.js`). 키는 클라이언트로 보내지 않습니다.
+- **교사 수업 규칙:** 답변과 힌트 생성 및 검토에 사용하는 지침 (`teacher_rules.md`)
 - **개인정보 검사:** 브라우저와 서버의 공통 모듈 (`privacy.js`)
 - **로컬 실행과 테스트:** Node.js 내장 HTTP 서버 및 테스트 러너 (`dev-server.js`, `test/chat.test.js`)
-- **설정:** `.env.example`, `.gitignore`, `.vercelignore`
+- **설정:** `.env.example`, `.gitignore`, `.vercelignore`, `vercel.json`
 
 별도의 프레임워크나 npm 패키지 설치는 필요하지 않습니다. Vercel은 정적 화면과 `api/chat.js` 서버 함수를 실행합니다.
 
@@ -51,7 +52,7 @@ Node.js 20.6 이상이 필요합니다.
    cp .env.example .env.local
    ```
 
-2. `.env.local`에 [Google AI Studio](https://aistudio.google.com/apikey)에서 발급한 키를 `GEMINI`로, 접근 가능한 모델 이름을 `GEMINI_MODEL`로 설정합니다. 예시 모델은 `gemini-2.5-flash`이며 모델 이름에 `models/`를 붙이지 않습니다. 실제 키를 저장소나 화면 코드에 넣지 마세요.
+2. `.env.local`에 [Google AI Studio](https://aistudio.google.com/apikey)에서 발급한 키를 `GEMINI`로, 접근 가능한 모델 이름을 `GEMINI_MODEL`로 설정합니다. 예시 모델은 `gemini-3.8-flash`이며 모델 이름에 `models/`를 붙이지 않습니다. 프로젝트의 모델 접근 권한과 요금을 확인하세요. 실제 키를 저장소나 화면 코드에 넣지 마세요.
 3. 다음 명령으로 실행하고 <http://localhost:3000>을 엽니다.
 
    ```bash
@@ -59,6 +60,14 @@ Node.js 20.6 이상이 필요합니다.
    ```
 
 서버를 중지하려면 `Ctrl+C`를 누릅니다. 환경 변수를 변경했다면 서버를 다시 시작하세요. `python3 -m http.server`는 API 함수를 실행하지 못합니다.
+
+## 교사 수업 규칙 변경
+
+1. 저장소의 `teacher_rules.md`를 열어 기본 규칙을 확인하고, 수업 목적에 맞는 지시 사항을 수정하거나 추가합니다. 비어 있지 않은 UTF-8 텍스트로 작성하며 크기는 16,000바이트 이하여야 합니다.
+2. 로컬 서버에서는 다음 요청부터 수정된 파일을 읽습니다. Vercel에서는 변경을 Git 저장소에 반영하고 새로 배포해야 합니다. `vercel.json`은 해당 파일을 서버 함수에 포함합니다.
+3. 개인정보가 없는 예시로 대화와 힌트를 확인하세요. 기존 답변 불러오기 검토, 새 답변 검토 및 재생성에도 같은 규칙이 반영됩니다.
+
+규칙 파일은 저장소에서 관리하며 웹사이트 방문자가 편집할 수 없습니다. 공개 저장소나 배포 환경에서는 내용을 공개된 것으로 간주하고 개인정보와 비밀을 넣지 마세요. 기존 개인정보 검사와 안전·탐구 원칙은 파일 내용보다 우선하며, 파일이 없거나 비어 있거나 너무 크거나 읽을 수 없으면 AI 요청을 중단합니다. 생성형 AI의 규칙 준수와 자동 검토는 완벽하지 않으므로 교사의 확인이 필요합니다.
 
 ## Vercel 배포
 
@@ -69,7 +78,7 @@ Node.js 20.6 이상이 필요합니다.
 
 키와 모델은 서버 환경 변수로만 관리하세요. 무료 사용 가능 여부와 한도는 계정·모델에 따라 다르며 비용이 발생할 수 있습니다.
 
-Gemini 요청이 실패하면 Vercel의 런타임 로그에서 `[gemini]`로 시작하는 항목을 확인할 수 있습니다. 답변 생성(`generation`) 또는 안전 검토(`review`) 단계와 HTTP 상태 코드, 시간 초과 또는 네트워크 오류만 기록하며 API 키와 학생의 탐구·대화 내용은 기록하지 않습니다.
+Gemini 요청이 실패하면 Vercel의 **Logs**에서 `/api/chat` 요청의 `[gemini]` 항목을 확인하세요. 답변 생성(`generation`) 또는 안전 검토(`review`) 단계, Google의 HTTP 상태 코드와 오류 유형을 기록합니다. 오류 응답을 읽을 수 없거나 알려지지 않은 유형이면 `UNREADABLE` 또는 `UNKNOWN`으로 표시하며, HTTP 응답 없이 실패하면 `TIMEOUT`, `ENOTFOUND` 등 네트워크 오류 유형을 기록합니다. API 키, 오류 원문과 학생의 탐구·대화 내용은 기록하지 않습니다. `404 NOT_FOUND`는 모델명이나 해당 프로젝트의 모델 접근 권한을 확인해야 합니다. 예를 들어 기존 `gemini-2.5-flash`의 접근이 제한된 프로젝트에서는 사용할 수 있는 다른 모델을 선택해야 합니다.
 
 ## 테스트와 실제 API 확인
 
