@@ -239,7 +239,7 @@
         const entry = document.createElement('div');
         entry.className = 'hint-entry';
         const title = document.createElement('strong');
-        title.textContent = `${hint.level}단계 힌트`;
+        title.textContent = '힌트';
         if (hint.thought) {
           const thought = document.createElement('p');
           thought.textContent = `내 생각: ${hint.thought}`;
